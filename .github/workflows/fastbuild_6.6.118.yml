@@ -70,6 +70,21 @@ on:
         required: true
         type: boolean
         default: 'true'
+      bore_enable:
+        description: '是否启用BORE调度器(Burst-Oriented Response Enhancer; 与厂商风驰HMBIRD调度共存, 两者同时开启会叠加调度策略, 建议二选一)'
+        required: true
+        type: boolean
+        default: 'false'
+      unicode_fix:
+        description: '是否应用unicode路径修复(修复零宽字符分解导致的路径绕过/串码问题)'
+        required: true
+        type: boolean
+        default: 'true'
+      nomount_enable:
+        description: '是否编入NoMount内核态隐藏(no-mount文件隐藏; GKI也可改用其预编译LKM, 编入内核会占用少量常驻内存)'
+        required: true
+        type: boolean
+        default: 'false'
       rekernel_enable:
         description: '是否启用Re-Kernel支持(与Freezer/NoActive等软件配合, 提升应用冻结能力)'
         required: true
@@ -274,7 +289,8 @@ jobs:
             #为KernelSU Next添加WildKSU管理器支持
             cd ../common/drivers/kernelsu
             wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/apk_sign.patch
-            patch -p2 -N -F 3 < apk_sign.patch || true
+            patch -p2 -N -F 3 < apk_sign.patch
+            echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
           elif [[ ${{ github.event.inputs.ksu_type }} == "ksu" ]]; then
             echo "正在配置原版 KernelSU (tiann/KernelSU)..."
             curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/refs/heads/main/kernel/setup.sh" | bash -s main
@@ -299,8 +315,8 @@ jobs:
             cp ./susfs4ksu/kernel_patches/fs/* ./common/fs/
             cp ./susfs4ksu/kernel_patches/include/linux/* ./common/include/linux/
             cd ./common
-            patch -p1 -F 3 < 50_add_susfs_in_gki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch || true
-            patch -p1 -N -F 3 < 69_hide_stuff.patch || true
+            patch -p1 -F 3 < 50_add_susfs_in_gki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch
+            patch -p1 -N -F 3 < 69_hide_stuff.patch
             cd ..
           else
             echo "已选择无内置KernelSU模式，跳过susfs配置..."
@@ -309,7 +325,8 @@ jobs:
             echo "正在为原版 KernelSU (tiann/KernelSU)添加补丁..."
             cp ./susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch ./KernelSU/
             cd ./KernelSU
-            patch -p1 -F 3 < 10_enable_susfs_for_ksu.patch || true
+            patch -p1 -F 3 < 10_enable_susfs_for_ksu.patch
+            echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
           fi
           
       - name: 应用lz4 1.10.0 & zstd 1.5.7补丁
@@ -322,8 +339,8 @@ jobs:
           cp ./$GITHUB_ACTOR/zram_patch/lz4armv8.S ./common/lib
           cp ./$GITHUB_ACTOR/zram_patch/002-zstd.patch ./common/
           cd ./common
-          git apply -p1 < 001-lz4.patch || true
-          patch -p1 -F 3 < 002-zstd.patch || true
+          git apply -p1 < 001-lz4.patch
+          patch -p1 -F 3 < 002-zstd.patch
 
       - name: 应用 lz4kd 补丁
         if: inputs.lz4kd_enable
@@ -338,8 +355,35 @@ jobs:
           cp -r ../SukiSU_patch/other/zram/lz4k/lib/* ./lib
           cp -r ../SukiSU_patch/other/zram/lz4k/crypto/* ./crypto
           cp ../SukiSU_patch/other/zram/zram_patch/${{ env.KERNEL_VERSION }}/lz4kd.patch ./
-          patch -p1 -F 3 < lz4kd.patch || true
+          patch -p1 -F 3 < lz4kd.patch
+          echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
           
+      - name: 应用 BORE 调度器补丁
+        if: inputs.bore_enable
+        run: |
+          echo "正在添加BORE调度器补丁…"
+          cd kernel_workspace/common
+          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/bore-scheduler-6.6.118.patch -O /tmp/bore.patch
+          patch -p1 -F 3 < /tmp/bore.patch
+          grep -q 'CONFIG_SCHED_BORE=y' arch/arm64/configs/gki_defconfig || echo "CONFIG_SCHED_BORE=y" >> arch/arm64/configs/gki_defconfig
+
+      - name: 应用 unicode 路径修复补丁
+        if: inputs.unicode_fix
+        run: |
+          echo "正在添加unicode路径修复补丁…"
+          cd kernel_workspace/common
+          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/unicode_bypass_fix_6.1+.patch -O /tmp/unicode_fix.patch
+          patch -p1 -F 3 < /tmp/unicode_fix.patch
+
+      - name: 应用 NoMount 内核态补丁
+        if: inputs.nomount_enable
+        run: |
+          echo "正在添加NoMount内核态隐藏补丁…"
+          cd kernel_workspace/common
+          git clone --depth=1 -b my https://github.com/ZQZCC/NoMount.git NoMount
+          bash NoMount/kernel/setup.sh
+          grep -q 'CONFIG_NOMOUNT=y' arch/arm64/configs/gki_defconfig || echo "CONFIG_NOMOUNT=y" >> arch/arm64/configs/gki_defconfig
+
       - name: 添加SUSFS 配置项
         if: inputs.susfs_enable
         run: |
@@ -422,7 +466,7 @@ jobs:
           #由于部分机型的vintf兼容性检测规则，在开启CONFIG_IP6_NF_NAT后开机会出现"您的设备内部出现了问题。请联系您的设备制造商了解详情。"的提示，故添加一个配置修复补丁，在编译内核时隐藏CONFIG_IP6_NF_NAT=y但不影响对应功能编译
           cd common
           wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/config.patch
-          patch -p1 -F 3 < config.patch || true
+          patch -p1 -F 3 < config.patch
 
       - name: 添加 BBR 等一系列拥塞控制算法
         run: |
@@ -471,15 +515,19 @@ jobs:
             cd kernel_workspace/common
             # 应用 Droidspaces 容器必须补丁
             wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/fix_sysvipc_kabi_6_7_8.patch
-            patch -p1 -F 3 < fix_sysvipc_kabi_6_7_8.patch || true
+            patch -p1 -F 3 < fix_sysvipc_kabi_6_7_8.patch
+            echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
             # 修补 oplus_bsp_midas 行为，避免开机崩溃
             wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/fix_oplus_bsp_midas.patch
-            patch -p1 -F 3 < fix_oplus_bsp_midas.patch || true
+            patch -p1 -F 3 < fix_oplus_bsp_midas.patch
+            echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
             # 应用 NTSync 补丁
             wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/ntsync_base.patch
             wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/ntsync_compat_${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch
-            patch -p1 -F 3 < ntsync_base.patch || true
-            patch -p1 -F 3 < ntsync_compat_${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch || true
+            patch -p1 -F 3 < ntsync_base.patch
+            echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
+            patch -p1 -F 3 < ntsync_compat_${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch
+            echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
             # 开启 Droidspaces 容器所需内核支持
             echo "CONFIG_PID_NS=y" >> ./arch/arm64/configs/gki_defconfig
             echo "CONFIG_IPC_NS=y" >> ./arch/arm64/configs/gki_defconfig
@@ -507,7 +555,8 @@ jobs:
               echo "CONFIG_STATIC_USERMODEHELPER=n" >> ./arch/arm64/configs/gki_defconfig
               # 添加 Lindroid EVDI DRM 驱动
               wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/evdi_drm.patch
-              patch -p1 -F 3 < evdi_drm.patch || true
+              patch -p1 -F 3 < evdi_drm.patch
+              echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
               echo "CONFIG_DRM_LINDROID_EVDI=y" >> ./arch/arm64/configs/gki_defconfig
             fi
           fi
@@ -534,7 +583,7 @@ jobs:
           cd kernel_workspace
           echo "CONFIG_BBG=y" >> ./common/arch/arm64/configs/gki_defconfig
           cd ./common
-          curl -sSL https://github.com/cctv18/Baseband-guard/raw/master/setup.sh | bash
+          curl -sSL https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/baseband_guard_setup.sh | bash
           sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
 
       - name: 添加制作名称

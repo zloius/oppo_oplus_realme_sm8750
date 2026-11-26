@@ -9,6 +9,9 @@ cd "$SCRIPT_DIR"
 echo "===== 欧加真SM8750通用6.6.118 A15 OKI内核本地编译脚本 By Coolapk@cctv18 ====="
 echo ">>> 读取用户配置..."
 MANIFEST=${MANIFEST:-oppo+oplus+realme}
+# 本 fork 的仓库地址（用于拉取 fork 里新增的补丁）；可用 SELF_REPO 环境变量覆盖
+SELF_REPO=${SELF_REPO:-cctv18/oppo_oplus_realme_sm8750}
+SELF_BRANCH=${SELF_BRANCH:-main}
 read -p "请输入自定义内核后缀（默认：android15-8-g29d86c5fc9dd-abogki428889875-4k）: " CUSTOM_SUFFIX
 CUSTOM_SUFFIX=${CUSTOM_SUFFIX:-android15-8-g29d86c5fc9dd-abogki428889875-4k}
 read -p "是否启用susfs？(y/n，默认：y): " APPLY_SUSFS
@@ -33,6 +36,12 @@ read -p "是否启用Re-Kernel？(y/n，默认：n): " APPLY_REKERNEL
 APPLY_REKERNEL=${APPLY_REKERNEL:-n}
 read -p "是否启用内核级基带保护？(y/n，默认：y): " APPLY_BBG
 APPLY_BBG=${APPLY_BBG:-y}
+read -p "是否启用BORE调度器？(y/n，默认：n；与风驰HMBIRD调度叠加, 建议二选一): " APPLY_BORE
+APPLY_BORE=${APPLY_BORE:-n}
+read -p "是否应用unicode路径修复？(y/n，默认：y): " APPLY_UNICODE_FIX
+APPLY_UNICODE_FIX=${APPLY_UNICODE_FIX:-y}
+read -p "是否编入NoMount内核态隐藏？(y/n，默认：n；也可用官方预编译LKM): " APPLY_NOMOUNT
+APPLY_NOMOUNT=${APPLY_NOMOUNT:-n}
 
 if [[ "$KSU_BRANCH" == "y" || "$KSU_BRANCH" == "Y" ]]; then
   KSU_TYPE="SukiSU Ultra"
@@ -61,6 +70,9 @@ echo "应用 Droidspaces 容器支持: $APPLY_DROIDSPACES"
 echo "启用ADIOS调度器: $APPLY_ADIOS"
 echo "启用Re-Kernel: $APPLY_REKERNEL"
 echo "启用内核级基带保护: $APPLY_BBG"
+echo "启用BORE调度器: $APPLY_BORE"
+echo "应用unicode路径修复: $APPLY_UNICODE_FIX"
+echo "编入NoMount内核态隐藏: $APPLY_NOMOUNT"
 echo "===================="
 echo
 
@@ -91,7 +103,7 @@ echo ">>> 初始化仓库..."
 rm -rf kernel_workspace
 mkdir kernel_workspace
 cd kernel_workspace
-git clone --depth=1 https://github.com/cctv18/android_kernel_common_oneplus_sm8750 -b oneplus/sm8750_v_16.0.0_oneplus_13_6.6.118 common
+git clone --depth=1 https://github.com/cctv18/android_kernel_common_oneplus_sm8750 -b oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118 common
 echo ">>> 初始化仓库完成"
 
 # ===== 清除 abi 文件、去除 -dirty 后缀 =====
@@ -167,13 +179,13 @@ cd "$WORKDIR/kernel_workspace"
 # ===== 应用 LZ4 & ZSTD 补丁 =====
 if [[ "$APPLY_LZ4" == "y" || "$APPLY_LZ4" == "Y" ]]; then
   echo ">>> 正在添加lz4 1.10.0 & zstd 1.5.7补丁..."
-  git clone --depth=1 https://github.com/cctv18/oppo_oplus_realme_sm8750.git
+  git clone --depth=1 -b $SELF_BRANCH https://github.com/$SELF_REPO.git
   cp ./oppo_oplus_realme_sm8750/zram_patch/001-lz4.patch ./common/
   cp ./oppo_oplus_realme_sm8750/zram_patch/lz4armv8.S ./common/lib
   cp ./oppo_oplus_realme_sm8750/zram_patch/002-zstd.patch ./common/
   cd "$WORKDIR/kernel_workspace/common"
-  git apply -p1 < 001-lz4.patch || true
-  patch -p1 -F 3 < 002-zstd.patch || true
+  git apply -p1 < 001-lz4.patch
+  patch -p1 -F 3 < 002-zstd.patch
   cd "$WORKDIR/kernel_workspace"
 else
   echo ">>> 跳过 LZ4&ZSTD 补丁..."
@@ -191,11 +203,44 @@ if [[ "$APPLY_LZ4KD" == "y" || "$APPLY_LZ4KD" == "Y" ]]; then
   cp -r ./SukiSU_patch/other/zram/lz4k/crypto/* ./common/crypto
   cp ./SukiSU_patch/other/zram/zram_patch/6.6/lz4kd.patch ./common/
   cd "$WORKDIR/kernel_workspace/common"
-  patch -p1 -F 3 < lz4kd.patch || true
+  patch -p1 -F 3 < lz4kd.patch || echo ">>> 警告: lz4kd 补丁未应用(与当前内核版本不兼容), 已跳过"
   cd "$WORKDIR/kernel_workspace"
 else
   echo ">>> 跳过 LZ4KD 补丁..."
   cd "$WORKDIR/kernel_workspace"
+fi
+
+# ===== 应用 BORE 调度器补丁 =====
+if [[ "$APPLY_BORE" == [yY] ]]; then
+  echo ">>> 应用 BORE 调度器补丁..."
+  cd "$WORKDIR/kernel_workspace/common"
+  wget -q https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/bore-scheduler-6.6.118.patch -O /tmp/bore.patch
+  patch -p1 -F 3 < /tmp/bore.patch
+  cd "$WORKDIR/kernel_workspace"
+else
+  echo ">>> 跳过 BORE 调度器补丁..."
+fi
+
+# ===== 应用 unicode 路径修复补丁 =====
+if [[ "$APPLY_UNICODE_FIX" == [yY] ]]; then
+  echo ">>> 应用 unicode 路径修复补丁..."
+  cd "$WORKDIR/kernel_workspace/common"
+  wget -q https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/unicode_bypass_fix_6.1+.patch -O /tmp/unicode_fix.patch
+  patch -p1 -F 3 < /tmp/unicode_fix.patch
+  cd "$WORKDIR/kernel_workspace"
+else
+  echo ">>> 跳过 unicode 路径修复补丁..."
+fi
+
+# ===== 应用 NoMount 内核态补丁 =====
+if [[ "$APPLY_NOMOUNT" == [yY] ]]; then
+  echo ">>> 应用 NoMount 内核态隐藏补丁..."
+  cd "$WORKDIR/kernel_workspace/common"
+  git clone --depth=1 -b my https://github.com/ZQZCC/NoMount.git NoMount
+  bash NoMount/kernel/setup.sh
+  cd "$WORKDIR/kernel_workspace"
+else
+  echo ">>> 跳过 NoMount 内核态补丁..."
 fi
 
 # ===== 添加 defconfig 配置项 =====
@@ -234,7 +279,7 @@ echo "CONFIG_HEADERS_INSTALL=n" >> "$DEFCONFIG_FILE"
 
 # 应用 CVE_2026_43499 修复补丁
 cd common
-wget https://github.com/cctv18/oppo_oplus_realme_sm8750/raw/refs/heads/main/other_patch/cve-2026-43499-rtmutex-6.6.patch
+wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/cve-2026-43499-rtmutex-6.6.patch
 patch -p1 -F 3 < cve-2026-43499-rtmutex-6.6.patch
 cd ..
 
@@ -278,7 +323,7 @@ if [[ "$APPLY_BETTERNET" == "y" || "$APPLY_BETTERNET" == "Y" ]]; then
   echo "CONFIG_IP6_NF_TARGET_MASQUERADE=y" >> "$DEFCONFIG_FILE"
   #由于部分机型的vintf兼容性检测规则，在开启CONFIG_IP6_NF_NAT后开机会出现"您的设备内部出现了问题。请联系您的设备制造商了解详情。"的提示，故添加一个配置修复补丁，在编译内核时隐藏CONFIG_IP6_NF_NAT=y但不影响对应功能编译
   cd common
-  wget https://github.com/cctv18/oppo_oplus_realme_sm8750/raw/refs/heads/main/other_patch/config.patch
+  wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/config.patch
   patch -p1 -F 3 < config.patch || true
   cd ..
 fi
@@ -319,14 +364,14 @@ if [[ "$APPLY_DROIDSPACES" == [sSeE] ]]; then
   echo "CONFIG_NTSYNC=y" >> "$DEFCONFIG_FILE"
   cd common
   # 应用 Droidspaces 容器必须补丁
-  wget https://github.com/cctv18/oppo_oplus_realme_sm8750/raw/refs/heads/main/droidspaces_patch/fix_sysvipc_kabi_6_7_8.patch
+  wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/droidspaces_patch/fix_sysvipc_kabi_6_7_8.patch
   patch -p1 -F 3 < fix_sysvipc_kabi_6_7_8.patch || true
   # 修补 oplus_bsp_midas 行为，避免开机崩溃
-  wget https://github.com/cctv18/oppo_oplus_realme_sm8750/raw/refs/heads/main/droidspaces_patch/fix_oplus_bsp_midas.patch
+  wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/droidspaces_patch/fix_oplus_bsp_midas.patch
   patch -p1 -F 3 < fix_oplus_bsp_midas.patch || true
   # 应用 NTSync 补丁
-  wget https://github.com/cctv18/oppo_oplus_realme_sm8750/raw/refs/heads/main/droidspaces_patch/ntsync_base.patch
-  wget https://github.com/cctv18/oppo_oplus_realme_sm8750/raw/refs/heads/main/droidspaces_patch/ntsync_compat_android15-6.6.patch
+  wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/droidspaces_patch/ntsync_base.patch
+  wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/droidspaces_patch/ntsync_compat_android15-6.6.patch
   patch -p1 -F 3 < ntsync_base.patch || true
   patch -p1 -F 3 < ntsync_compat_android15-6.6.patch || true
   cd ..
@@ -339,7 +384,7 @@ if [[ "$APPLY_DROIDSPACES" == [sSeE] ]]; then
     # 添加 Lindroid EVDI DRM 驱动
     echo "CONFIG_DRM_LINDROID_EVDI=y" >> "$DEFCONFIG_FILE"
     cd common
-    wget https://github.com/cctv18/oppo_oplus_realme_sm8750/raw/refs/heads/main/droidspaces_patch/evdi_drm.patch
+    wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/droidspaces_patch/evdi_drm.patch
     patch -p1 -F 3 < evdi_drm.patch || true
     cd ..
   fi
@@ -363,9 +408,19 @@ if [[ "$APPLY_BBG" == "y" || "$APPLY_BBG" == "Y" ]]; then
   echo ">>> 正在启用内核级基带保护..."
   echo "CONFIG_BBG=y" >> "$DEFCONFIG_FILE"
   cd ./common
-  curl -sSL https://github.com/cctv18/Baseband-guard/raw/master/setup.sh | bash
+  git clone --depth=1 -b $SELF_BRANCH https://github.com/$SELF_REPO.git bbg_src
+  bash ./bbg_src/other_patch/baseband_guard_setup.sh
+  rm -rf ./bbg_src
   sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
   cd ..
+fi
+
+# ===== 启用 BORE / unicode / NoMount 对应配置项 =====
+if [[ "$APPLY_BORE" == [yY] ]]; then
+  echo "CONFIG_SCHED_BORE=y" >> "$DEFCONFIG_FILE"
+fi
+if [[ "$APPLY_NOMOUNT" == [yY] ]]; then
+  echo "CONFIG_NOMOUNT=y" >> "$DEFCONFIG_FILE"
 fi
 
 # ===== 禁用 defconfig 检查 =====
@@ -408,7 +463,7 @@ cd "$WORKDIR/kernel_workspace/AnyKernel3"
 
 # ===== 如果启用 lz4kd，则下载 zram.zip 并放入当前目录 =====
 if [[ "$APPLY_LZ4KD" == "y" || "$APPLY_LZ4KD" == "Y" ]]; then
-  wget https://raw.githubusercontent.com/cctv18/oppo_oplus_realme_sm8750/refs/heads/main/zram.zip
+  wget https://raw.githubusercontent.com/$SELF_REPO/refs/heads/$SELF_BRANCH/zram.zip
 fi
 
 if [[ "$USE_PATCH_LINUX" == [yY] ]]; then

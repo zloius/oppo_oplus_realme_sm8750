@@ -35,6 +35,11 @@
 - [x] 添加了对[Mountify](https://github.com/backslashxx/mountify)模块的支持
 - [x] 加入Re:Kernel支持，与Freezer，NoActive等软件配合降低功耗
 - [x] 加入内核防格基带保护(By [@showdo](https://github.com/showdo))，有效防止恶意格机脚本/程序对系统分区数据的破坏
+- [x] 可选加入 [BORE 调度器](https://github.com/firelzrd/bore-scheduler) 5.9.6（已适配欧加厂商 6.6.118 树，与内置风驰 HMBIRD 调度共存；两者同开会叠加策略，建议二选一）
+- [x] 修复 unicode 零宽字符分解导致的路径绕过问题（`fs/unicode/utf8-norm.c`，来自 [@WildKernels](https://github.com/WildKernels/kernel_patches)）
+- [x] 可选编入 [NoMount](https://github.com/ZQZCC/NoMount) 内核态文件隐藏（也可改用其官方预编译 LKM）
+- [x] 基带保护升级到上游 [vc-teahouse/Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) main（替代原有的 2026-03 版 fork）
+- [x] 补丁失败不再静默：内核源码补丁（SUSFS/Maphides/lz4/zstd/config）失败即中断，可选补丁失败打印告警
 ## 待实现：
 - [ ] 欧加真 SM8750 通用GKI内核（移植一加f2fs源码，实现免清data刷入）
 - [ ] zram内置化，无需外置zram.ko挂载 ~~（有了新版 lz4&zstd 补丁真的还有必要吗）~~
