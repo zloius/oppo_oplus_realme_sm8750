@@ -817,6 +817,8 @@ jobs:
             echo "未找到内核镜像文件，构建可能出错"
             exit 1
           fi
+          # 上游 fork 把署名改成了自己的构建者标识, 这里恢复为 AnyKernel3 原作者
+          sed -i 's|^kernel.string=.*|kernel.string=AnyKernel3 by osm0sis @ xda-developers|' ./anykernel.sh
           if [[ ${{ github.event.inputs.ksu_type }} == "sukisu" ]]; then
             KSU_TYPENAME="SukiSU"
           elif [[ ${{ github.event.inputs.ksu_type }} == "bakasu" ]]; then
@@ -834,7 +836,9 @@ jobs:
           if [[ ${{ github.event.inputs.kpm_enable }} == 'true' ]]; then
             wget https://github.com/cctv18/KPatch-Next/releases/latest/download/kpn.zip
           fi
-          if [[ -n "${{ github.event.inputs.kernel_suffix }}" ]]; then
+          if [[ -n "${{ github.event.inputs.stock_uname_release }}" ]]; then
+            AK3_NAME=AnyKernel3_${KSU_TYPENAME}_${{ env.KSUVER }}_${{ github.event.inputs.stock_uname_release }}.zip
+          elif [[ -n "${{ github.event.inputs.kernel_suffix }}" ]]; then
             AK3_NAME=AnyKernel3_${KSU_TYPENAME}_${{ env.KSUVER }}_${{ env.KERNEL_VERSION }}_${{ github.event.inputs.kernel_suffix }}.zip
           else
             AK3_NAME=AnyKernel3_${KSU_TYPENAME}_${{ env.KSUVER }}_${{ env.KERNEL_VERSION }}_${{ env.KERNEL_NAME }}.zip
@@ -843,7 +847,10 @@ jobs:
           echo "ak3name=$AK3_NAME" >> $GITHUB_OUTPUT
           
           #为AK3添加注释（调试信息）
-          if [[ -n "${{ github.event.inputs.kernel_suffix }}" ]]; then
+          # 伪装过 uname 时, 注释里的版本串也跟着用伪装值, 免得包内自述与 uname 对不上
+          if [[ -n "${{ github.event.inputs.stock_uname_release }}" ]]; then
+            FULL_VERSION='${{ github.event.inputs.stock_uname_release }}'
+          elif [[ -n "${{ github.event.inputs.kernel_suffix }}" ]]; then
             FULL_VERSION=${{ env.KERNEL_VERSION }}.${{ env.SUB_VERSION }}-${{ github.event.inputs.kernel_suffix }}
           else
             FULL_VERSION=${{ env.KERNEL_VERSION }}.${{ env.SUB_VERSION }}-${{ env.KERNEL_NAME }}
