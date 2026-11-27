@@ -1,0 +1,6 @@
+# 补丁与内核源补丁必须保持字节原样，禁止自动换行转换，
+# 否则 Linux CI 上 patch -p1 / git apply 会因 CRLF 失配而失败。
+*.patch -text
+*.diff -text
+*.S -text
+*.sh text eol=lf
