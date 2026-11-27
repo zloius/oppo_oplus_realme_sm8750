@@ -1,88 +1,182 @@
-# 欧加真 SM8750/MT6991 系列通用6.6风驰移植内核自动化编译脚本
-[![STAR](https://img.shields.io/github/stars/cctv18/oppo_oplus_realme_sm8750?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU%2BR2l0SHViPC90aXRsZT48cGF0aCBkPSJNMTIgLjI5N2MtNi42MyAwLTEyIDUuMzczLTEyIDEyIDAgNS4zMDMgMy40MzggOS44IDguMjA1IDExLjM4NS42LjExMy44Mi0uMjU4LjgyLS41NzcgMC0uMjg1LS4wMS0xLjA0LS4wMTUtMi4wNC0zLjMzOC43MjQtNC4wNDItMS42MS00LjA0Mi0xLjYxQzQuNDIyIDE4LjA3IDMuNjMzIDE3LjcgMy42MzMgMTcuN2MtMS4wODctLjc0NC4wODQtLjcyOS4wODQtLjcyOSAxLjIwNS4wODQgMS44MzggMS4yMzYgMS44MzggMS4yMzYgMS4wNyAxLjgzNSAyLjgwOSAxLjMwNSAzLjQ5NS45OTguMTA4LS43NzYuNDE3LTEuMzA1Ljc2LTEuNjA1LTIuNjY1LS4zLTUuNDY2LTEuMzMyLTUuNDY2LTUuOTMgMC0xLjMxLjQ2NS0yLjM4IDEuMjM1LTMuMjItLjEzNS0uMzAzLS41NC0xLjUyMy4xMDUtMy4xNzYgMCAwIDEuMDA1LS4zMjIgMy4zIDEuMjMuOTYtLjI2NyAxLjk4LS4zOTkgMy0uNDA1IDEuMDIuMDA2IDIuMDQuMTM4IDMgLjQwNSAyLjI4LTEuNTUyIDMuMjg1LTEuMjMgMy4yODUtMS4yMy42NDUgMS42NTMuMjQgMi44NzMuMTIgMy4xNzYuNzY1Ljg0IDEuMjMgMS45MSAxLjIzIDMuMjIgMCA0LjYxLTIuODA1IDUuNjI1LTUuNDc1IDUuOTIuNDIuMzYuODEgMS4wOTYuODEgMi4yMiAwIDEuNjA2LS4wMTUgMi44OTYtLjAxNSAzLjI4NiAwIC4zMTUuMjEuNjkuODI1LjU3QzIwLjU2NSAyMi4wOTIgMjQgMTcuNTkyIDI0IDEyLjI5N2MwLTYuNjI3LTUuMzczLTEyLTEyLTEyIiBmaWxsPSIjZmZmZmZmIj48L3BhdGg%2BPC9zdmc%2B)](https://github.com/cctv18/oppo_oplus_realme_sm8750/stargazers)
-[![FORK](https://img.shields.io/github/forks/cctv18/oppo_oplus_realme_sm8750?style=flat&logo=greasyfork&color=%2394E61A)](https://github.com/cctv18/oppo_oplus_realme_sm8750/forks)
-[![COOLAPK](https://img.shields.io/badge/cctv18_2-cctv18_2?style=flat&logo=android&logoColor=FF4500&label=%E9%85%B7%E5%AE%89&color=FF4500)](http://www.coolapk.com/u/22650293)
-[![DISCUSSION](https://img.shields.io/badge/%E8%AE%A8%E8%AE%BA%E5%8C%BA-discussions?logo=livechat&logoColor=FFBBFF&color=3399ff)](https://github.com/cctv18/oppo_oplus_realme_sm8750/discussions)
+# 欧加真 SM8750 / MT6991 6.6 风驰内核构建工程（FengchiKernel-Builder）
 
-<img alt="Endpoint Badge" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcctv18%2Fkernel-workshop%2Frefs%2Fheads%2Fhotfix%2Fnotice.json">
+[![Stars](https://img.shields.io/github/stars/zloius/oppo_oplus_realme_sm8750)](https://github.com/zloius/oppo_oplus_realme_sm8750/stargazers)
+[![Forks](https://img.shields.io/github/forks/zloius/oppo_oplus_realme_sm8750)](https://github.com/zloius/oppo_oplus_realme_sm8750/forks)
+[![Issues](https://img.shields.io/github/issues/zloius/oppo_oplus_realme_sm8750)](https://github.com/zloius/oppo_oplus_realme_sm8750/issues)
+[![Releases](https://img.shields.io/github/v/release/zloius/oppo_oplus_realme_sm8750)](https://github.com/zloius/oppo_oplus_realme_sm8750/releases)
 
-##### 
-一个更方便、快捷的自动化OPPO/一加/真我系列骁龙8Elite(SM8750)/天玑9400+(MT6991)机型的通用内核编译脚本。
-##### 
-这个项目的初衷是解决以下问题：
-- 绿厂官方摆烂，代码开源开一半，导致部分内核代码无法通过已有的配置xml正常编译，甚至没有编译配置xml；
-- 官方使用的 Bazel 编译器过于不稳定且低效，容易出现各种各样莫名其妙的错误，且全网几乎找不到任何有效解决方法，对于新手极不友好；
-- 由于绿厂魔改内核f2fs代码，导致欧加真机型刷入GKI内核后不清空data分区就无法正常开机。
+面向 OPPO / 一加 / 真我 骁龙 8 Elite（SM8750）与天玑 9400+（MT6991）机型的 6.6 内核自动化编译工程：GitHub Actions 云端构建 + 本地 shell 脚本两条路径，输出可直接刷入的 AnyKernel3 包。
+
+仓库地址：[zloius/oppo_oplus_realme_sm8750](https://github.com/zloius/oppo_oplus_realme_sm8750)。工程名 FengchiKernel-Builder 指这套构建工程本身，不改变仓库 slug。
+
+## 这个项目的初衷
+
+上游项目最初是为了绕开三个现实问题，本项目继续沿着这条路线做：
+
+- 厂商开源不完整。发布出来的内核代码只开了一半，部分代码用官方配置 xml 根本编译不过，个别机型甚至没有可用的编译配置 xml。
+- 官方 Bazel 编译链路不稳。构建过程容易出现难以定位的错误，公开资料里几乎没有可用的排错参考，对不熟悉这套工具链的人门槛很高。
+- f2fs 被厂商深度魔改。欧加真机型刷入标准 GKI 内核后，不清空 data 分区就无法正常开机，这是 GKI 免清 data 刷入一直没落地的直接原因。
+
+## 鸣谢 / Credits
+
+本项目是在 @cctv18 的 [oppo_oplus_realme_sm8750](https://github.com/cctv18/oppo_oplus_realme_sm8750) 基础上二次开发的，原项目的脚本框架、ccache-ECS 缓存方案与绝大多数补丁移植工作均由其完成。
+
+### 原脚本作者与主要来源
+
+- [@cctv18](https://github.com/cctv18) — 原 `oppo_oplus_realme_sm8750` 脚本作者；[ccache-ECS](https://github.com/cctv18/ccache-ECS) 缓存方案；`susfs4oki`（SUSFS for OKI）；`69_hide_stuff.patch`（Maphides 文件隐藏）；lz4 / zstd 6.6 版补丁重制；AnyKernel3 打包分支维护。
+
+### 内核与调度器
+
+- [@firelzrd](https://github.com/firelzrd) — [ADIOS IO 调度器](https://github.com/firelzrd/adios)、[BORE 调度器](https://github.com/firelzrd/bore-scheduler)，以及风驰内核相关工作。
+- [@ferstar](https://github.com/ferstar) — lz4 / zstd 更新补丁原始作者。
+- [@Xiaomichael](https://github.com/Xiaomichael) — lz4 / zstd 补丁移植。
+- [@WildKernels](https://github.com/WildKernels) — [kernel_patches](https://github.com/WildKernels/kernel_patches)：unicode 零宽字符路径修复、Maphides、ptrace 修复等。
+- [@showdo](https://github.com/showdo) — 内核级基带保护模块原作者。
+- [@vc-teahouse](https://github.com/vc-teahouse) — [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) 上游维护。
+- [@ZQZCC](https://github.com/ZQZCC) — [NoMount](https://github.com/ZQZCC/NoMount)。
+- [@backslashxx](https://github.com/backslashxx) — [Mountify](https://github.com/backslashxx/mountify)。
+
+### Root 方案
+
+- [@tiann](https://github.com/tiann) — [KernelSU](https://github.com/tiann/KernelSU) 原版。
+- [ReSukiSU/ReSukiSU](https://github.com/ReSukiSU/ReSukiSU)
+- [SukiSU-Ultra/SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra)
+- [ShirkNeko/susfs4ksu](https://github.com/ShirkNeko/susfs4ksu)
+- [SukiSU-Ultra/SukiSU_patch](https://github.com/SukiSU-Ultra/SukiSU_patch)
+- [pershoot/KernelSU-Next](https://github.com/pershoot/KernelSU-Next)
+- [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) — 当前默认分支。
+- [KernelSU-Next/KPatch-Next](https://github.com/KernelSU-Next/KPatch-Next) — KPM（kpm_enable）实现。
+
+### 上游内核与工具链
+
+- [Google AOSP / Android Common Kernel](https://android.googlesource.com/kernel/common) — 6.6.143 基线（`android15-6.6-2026-10_r4`）。
+- [@osm0sis](https://github.com/osm0sis) — [AnyKernel3](https://github.com/osm0sis/AnyKernel3) 原作者；本项目打包模板使用 [@cctv18](https://github.com/cctv18) 维护的 [AnyKernel3](https://github.com/cctv18/AnyKernel3) 分支。
+- [Clang / LLVM](https://llvm.org/) — 使用 Android 预编译 clang 18 编译。
+
 ## 内核源码基线选择
 
-`6.6.118` workflow 与 `local/builder_6.6.118.sh` 提供 `kernel_baseline` / `KERNEL_BASELINE` 开关：
+`fastbuild_6.6.118.yml` 与 `local/builder_6.6.118.sh` 提供 `kernel_baseline` / `KERNEL_BASELINE` 开关：
 
 | 值 | 源码 | 说明 |
 |---|---|---|
-| `143`（默认） | Google ACK `android15-6.6-2026-10_r4` = 6.6.143 + 厂商 overlay | 含 2026 Q2~Q4 三个季度安全补丁（5601 个上游提交）。构建时从 `android.googlesource.com` 拉 238MB tag 归档，再打 `other_patch/oplus_6.6.143_overlay.patch` 叠加欧加厂商改动（183 个文件） |
-| `118` | 一加官方 OKI `oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118` | 原样官方源码，等同上游原脚本行为 |
+| `143`（默认） | Google ACK `android15-6.6-2026-10_r4` = 6.6.143 + 厂商 overlay | 含 2026 Q2~Q4 三个季度安全补丁（约 5601 个上游提交）。构建时从 `android.googlesource.com` 拉取约 238MB 的 tag 归档，再应用 `other_patch/oplus_6.6.143_overlay.patch` 叠加欧加厂商改动（183 个文件） |
+| `118` | 一加官方 OKI `oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118` | 官方源码原样，行为等同上游原脚本 |
 
-两条基线的差异（已实测）：
+两条基线的差异（均为实机与构建实测结论）：
 
-- 厂商树 = ACK `2026-01_r22` + 62 个改动文件 + 125 个新增文件，其余 82267 个文件逐字节相同；因此 overlay 只需叠加 187 个文件、冲突 5 处（均已解决并固化为补丁）。其中 3 个 `fs/f2fs/lz4armv8/*` 因 lz4 补丁把它们搬到 `lib/lz4/lz4armv8/`，已从 overlay 剔除，故最终 183 个。
-- `android/abi_gki_aarch64*` 在 118→143 之间零变动，`KMI_GENERATION=8` 不变。
-- `kernel/module/version.c` 的 `same_magic()` 在有 CRCs 时跳过版本号 token，故 vermagic 只差 `6.6.143` / `6.6.118` 不会阻止 vendor 模块加载。
-- 143 已内置 `CVE-2026-43499`(rtmutex) 与风驰补丁，选 143 时这两个补丁自动跳过。
-- 143 的 `gki_defconfig` 相比 118 变动：新增 `CONFIG_GKI_TASK_STRUCT_VENDOR_SIZE_MAX=1024` / `CONNECTOR=y` / `NINTENDO_FF=y` / `USB_XHCI_PCI_RENESAS=m` / `ANDROID_WRAPFD=y` / `SECURITY_SAFESETID=y`；不再默认开启 `CONFIG_TLS=m` / `CONFIG_SECURITYFS=y`，并移除了 `CONFIG_MEMFD_ASHMEM_SHIM`（上游用 `CONFIG_ANDROID_WRAPFD` 取代）。这三个符号的 Kconfig 定义仍在树内（WMEMFD 除外已删），如果某些 vendor 模块依赖，可在 overlay 里补回。
+- 厂商树相对 ACK 基线的实际改动是 62 个修改文件 + 125 个新增文件，其余约 82267 个文件逐字节相同，因此 overlay 只需叠加 187 个文件；冲突 5 处已全部解决并固化进补丁。其中 3 个 `fs/f2fs/lz4armv8/*` 因 lz4 补丁把该目录搬到 `lib/lz4/lz4armv8/`，已从 overlay 中剔除，最终为 183 个文件。
+- `android/abi_gki_aarch64*` 在 118 到 143 之间零变动，`KMI_GENERATION=8` 不变，KMI/ABI 兼容。
+- `kernel/module/version.c` 的 `same_magic()` 在有 CRCs 时跳过版本号 token，所以 vermagic 里只差 `6.6.118` / `6.6.143` 不会阻止 vendor 模块加载。
+- 143 已内置 `CVE-2026-43499`（rtmutex）修复与风驰补丁，选 143 时这两个补丁自动跳过。
+- 143 的 `gki_defconfig` 相比 118：新增 `CONFIG_GKI_TASK_STRUCT_VENDOR_SIZE_MAX=1024`、`CONNECTOR`、`NINTENDO_FF`、`USB_XHCI_PCI_RENESAS`、`ANDROID_WRAPFD`、`SECURITY_SAFESETID`；不再默认开启 `CONFIG_TLS`、`CONFIG_SECURITYFS`，并移除 `CONFIG_MEMFD_ASHMEM_SHIM`（上游改用 `CONFIG_ANDROID_WRAPFD`）。若某些 vendor 模块依赖这些符号，可在 overlay 中补回。
 
-## 本项目的主要内容(及计划)
-- 提供 OKI（官方源码）/ GKI（谷歌通用内核源码）双编译模式，OKI保留官方驱动/调度，GKI兼容性更强（无需相同内核小版本即可刷入）；
-- 为 GKI 移植官方内核的f2fs源码，使 GKI 内核可以和官方 OKI 内核一样，刷入后可保留数据正常开机，不需要清空data ~~（新建文件夹）~~；
-- 改用 LLVM/Clang 18 进行编译，并排除了官方源码中不必要的 vendor 源码参与，大幅优化编译流程，对比原 bazel 编译器缩短了近2/3的编译时间（原版官方编译器每次约需要超过1h才能完成编译），提高了编译过程的稳定性，输出日志更便于维护调试；
-- 修复官方代码部分bug/未及时更新的补丁，并引入风驰内核驱动支持；
-- 提供 Github Action 在线编译/shell本地编译双版本脚本。
-## 已实现：
-- [x] 欧加真 SM8750 通用OKI内核（基于一加13源码的 6.6.30, 一加13t源码的 6.6.56, 一加Pad2Pro源码的 6.6.57, 一加13源码的 6.6.66 及一加13源码的 6.6.89，其他同内核版本非SM8750机型可自行测试，部分机型可完全兼容）
-- [x] 欧加真 MT6991 通用OKI内核（基于一加Ace5至尊版源码的 6.6.50 官方内核源码，其他同内核版本非MT6989机型可自行测试，部分机型可完全兼容）
-- [x] 欧加真 6.6 系列内核全面移植官方风驰scx调速器，在有官方风驰内核支持的机型上可实现完整原版风驰内核调度功能
-- [x] ReSukiSU/SukiSU Ultra/KernelSU Next/原版KernelSU多版本KSU可选
-- [x] 引入独家设计的 [ccache-ECS](https://github.com/cctv18/ccache-ECS) 缓存及大量编译流程优化，编译时间可稳定在约6min *(首次编译时会拉取公共预置ccache，从第二次开始没有大量配置改动的情况下，单次编译时间约6min；距离上一次调用两周未调用后缓存会被自动清除，此时编译会自动重建缓存)*
-- [x] 引入O2编译优化，改善内核运行性能
-- [x] ~~可选manual/kprobes/syscall钩子模式(kprobes钩子模式下支持切换至sus su模式)~~ 由于最新版KSU已更新inline hook，故旧版manual/syscall钩子已作废
-- [x] lz4 1.10.0 & zstd 1.5.7 算法更新&优化补丁(来自[@ferstar](https://github.com/ferstar), 移植by [@Xiaomichael](https://github.com/Xiaomichael), 6.6版本补丁重制by [@cctv18](https://github.com/cctv18))
-- [x] 可选加入 BBR/Brutal 及一系列 tcp 拥塞控制算法
-- [x] [ADIOS IO调度器](https://github.com/firelzrd/adios)移植
-- [x] 加入一些网络连接性能优化配置选项（用于为ipset及需要iptables等高级网络功能内核支持的程序提供支持）
-- [x] Droidspaces 容器化支持（比传统 Docker/LXC 更轻量化，便于移植的完整 Linux 环境容器实现）
-- [x] 添加了对[Mountify](https://github.com/backslashxx/mountify)模块的支持
-- [x] 加入Re:Kernel支持，与Freezer，NoActive等软件配合降低功耗
-- [x] 加入内核防格基带保护(By [@showdo](https://github.com/showdo))，有效防止恶意格机脚本/程序对系统分区数据的破坏
-- [x] 可选加入 [BORE 调度器](https://github.com/firelzrd/bore-scheduler) 5.9.6（已适配欧加厂商 6.6.118/6.6.143 树）。与内置风驰 HMBIRD 在源码层可共存、运行期天然互斥：`kernel/sched/hmbird.h` 的 `next_active_class()` 在风驰启用时直接跳过 `fair_sched_class`，反之风驰关闭时跳过 `hmbird_sched_class`，两者不会同时参与选核。默认关闭，按需在编译时开关
-- [x] 修复 unicode 零宽字符分解导致的路径绕过问题（`fs/unicode/utf8-norm.c`，来自 [@WildKernels](https://github.com/WildKernels/kernel_patches)）
+实测构建产物标识：
+
+```
+Linux version 6.6.143-android15-8-g29d86c5fc9dd-abogki428889875-4k
+KernelSU: BakaSU main, 版本 35286
+SUSFS: v2.4.0
+```
+
+## 功能清单
+
+### 内核基线
+
+- [x] 多版本 OKI 内核：6.6.30 / 6.6.50 / 6.6.56 / 6.6.57 / 6.6.66 / 6.6.89 / 6.6.118（同内核版本的非 SM8750 / MT6991 机型可自行测试，部分机型可完全兼容）
+- [x] 基线可选升级到 Google ACK `android15-6.6-2026-10_r4`（6.6.143），叠加厂商 overlay，KMI/ABI 与 `KMI_GENERATION=8` 保持不变
+- [x] 143 基线内置的 `CVE-2026-43499`（rtmutex）修复与风驰补丁自动跳过，避免重复应用
+- [ ] GKI 模式免清 data 刷入（移植厂商 f2fs 源码）
+
+### 调度与 IO
+
+- [x] 风驰 scx 调度器全面移植，在有官方风驰内核支持的机型上提供完整原版调度行为
+- [x] 可选 [BORE 调度器](https://github.com/firelzrd/bore-scheduler) 5.9.6（已适配欧加厂商 6.6.118 / 6.6.143 树）
+- [x] 风驰 HMBIRD 与 BORE 可共存且运行期互斥：`kernel/sched/hmbird.h` 的 `next_active_class()` 在风驰启用时跳过 `fair_sched_class`，反之跳过 `hmbird_sched_class`，两者不会同时参与选核。风驰默认不激活，需 `set_hmbird_module_loaded(1)` 并向 `/proc/hmbird_sched/scx_enable` 写入 1
+- [x] [ADIOS IO 调度器](https://github.com/firelzrd/adios)移植
+- [x] O2 编译优化
+
+### Root 与隐藏
+
+- [x] KSU 多分支可选：BakaSU / SukiSU Ultra / KernelSU Next / 原版 KernelSU / 无内置 KSU
+- [x] KPM 支持（[KPatch-Next](https://github.com/KernelSU-Next/KPatch-Next) 独立实现，可用于任意 KSU / 面具环境）
+- [x] SUSFS v2.4.0（欧加 OKI 树补丁来自 [@cctv18](https://github.com/cctv18) 的 `susfs4oki`，上游为 [ShirkNeko/susfs4ksu](https://github.com/ShirkNeko/susfs4ksu)）
+- [x] SUSFS 6.6.143 适配：上游补丁 `fs/proc/task_mmu.c` 的 hunk#6 针对 6.6 早期无花括号写法，6.6.143 已合并花括号版，该 hunk 会与 hunk#7 重复并 reject；仓库内维护删去该 hunk 并修正后续行号的版本，两套基线均零 fuzz 应用
+- [x] Maphides 文件隐藏（`69_hide_stuff.patch`，来自 [@WildKernels](https://github.com/WildKernels/kernel_patches)）
 - [x] 可选编入 [NoMount](https://github.com/ZQZCC/NoMount) 内核态文件隐藏（也可改用其官方预编译 LKM）
-- [x] 基带保护升级到上游 [vc-teahouse/Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) main（替代原有的 2026-03 版 fork）
-- [x] 补丁失败不再静默：内核源码补丁（SUSFS/Maphides/lz4/zstd/config）失败即中断，可选补丁失败打印告警
-- [x] **内核源码基线可选升级到 Google ACK `android15-6.6-2026-10_r4`（6.6.143）**：以 ACK 官方 tag 归档为基线，叠加厂商 6.6.118 全部改动（`other_patch/oplus_6.6.143_overlay.patch`，183 个文件），补齐 2026 Q2~Q4 三个季度共 5601 个上游提交；KMI/ABI 与 `KMI_GENERATION=8` 不变，vermagic 由 CRCs 校验放行，vendor 模块可继续加载
-- [x] **SUSFS 补丁 143 适配**：上游 `susfs4oki` 的 `50_add_susfs_in_gki-android15-6.6.patch` 里 `fs/proc/task_mmu.c` 的 hunk#6 针对 6.6 早期"无花括号"写法，6.6.143 已合并花括号版，该 hunk 会与紧随的 hunk#7 重复并 reject。仓库内维护 `other_patch/50_add_susfs_in_gki-android15-6.6.patch`（删去被上游取代的 hunk 并修正后续行号），两套基线均零 fuzz 应用
-- [x] **lz4/zstd 补丁重建**：原 `001-lz4.patch`/`002-zstd.patch` 在 6.6.118 与 6.6.143 上均无法应用（曾被 `|| true` 静默跳过），现改为 `001-lz4-6.6.143.patch`/`002-zstd-6.6.143.patch`，两套基线实测可打，并在构建中校验版本宏
-## 待实现：
-- [ ] 欧加真 SM8750 通用GKI内核（移植一加f2fs源码，实现免清data刷入）
-- [ ] zram内置化，无需外置zram.ko挂载 ~~（有了新版 lz4&zstd 补丁真的还有必要吗）~~
+- [x] [Mountify](https://github.com/backslashxx/mountify) 支持
+- [x] 内核级基带保护，已升级到上游 [vc-teahouse/Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) main（替代早期 fork）
+- [x] unicode 零宽字符分解导致的路径绕过修复（`fs/unicode/utf8-norm.c`）
+- [x] Re:Kernel 支持，配合 Freezer / NoActive 等软件降低功耗
+
+### 网络
+
+- [x] 可选 BBR / Brutal 及一系列 TCP 拥塞控制算法
+- [x] 网络功能增强配置（为 ipset 及需要 iptables 等高级网络功能的内核支持的程序提供支持）
 - [ ] Nethunter 网卡监听模式支持
+
+### 容器与虚拟化
+
+- [x] Droidspaces 容器支持（比传统 Docker / LXC 更轻量的完整 Linux 环境容器实现，可选 standard / extend 两档）
+- [ ] zram 内置化（免外置 `zram.ko` 挂载）
 - [ ] kexec 内核热切换支持
-- 更多优化与特性移植……
-##### 
-##### 
-##### 
-## 鸣谢
-- ReSukiSU：[ReSukiSU/ReSukiSU](https://github.com/ReSukiSU/ReSukiSU)
-- SukiSU Ultra：[SukiSU-Ultra/SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra)
-- susfs4ksu：[ShirkNeko/susfs4ksu](https://github.com/ShirkNeko/susfs4ksu)
-- SukiSU内核补丁：[SukiSU-Ultra/SukiSU_patch](https://github.com/SukiSU-Ultra/SukiSU_patch)
-- pershoot维护的KernelSU Next分支：[pershoot/KernelSU-Next](https://github.com/pershoot/KernelSU-Next)
-- 手动钩子等补丁：[WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches)
-- 原版KernelSU: [tiann/KernelSU](https://github.com/tiann/KernelSU)
-- 内核防格基带保护模块：[vc-teahouse/Baseband-guard](https://github.com/vc-teahouse/Baseband-guard)
-- GKI 内核构建脚本：(待定)
-- ~~本地化内核构建脚本（已失效）：[Suxiaoqinx/kernel_manifest_OnePlus_Sukisu_Ultra](https://github.com/Suxiaoqinx/kernel_manifest_OnePlus_Sukisu_Ultra)~~
 
-<!-- 这是一个访客统计，用来看看我的项目主页有多少人访问过 -->
-<div align="center">
-  <img width="0" height="0" src="https://count.getloli.com/get/@:cctv18" />
-</div>
+### 构建系统
 
+- [x] GitHub Actions 在线编译与 shell 本地编译双版本脚本
+- [x] [ccache-ECS](https://github.com/cctv18/ccache-ECS) 缓存，编译时间稳定在约 6 分钟（首次会拉取公共预置 ccache；距上次调用约两周后缓存自动清除并重建）
+- [x] 改用 LLVM / Clang 18 编译，排除官方源码中不必要的 vendor 源码参与，相比原 Bazel 链路大幅缩短编译时间并提升稳定性，日志更易排错
+- [x] lz4 1.10.0 & zstd 1.5.7：原 `001-lz4.patch` / `002-zstd.patch` 在 118 与 143 上都无法应用（曾被 `|| true` 静默跳过，实际从未生效），现重建为 `001-lz4-6.6.143.patch` / `002-zstd-6.6.143.patch`，两套基线实测可打，并在构建中 `grep` 校验版本宏（`LZ4_VERSION_MINOR 10`、`ZSTD_VERSION_RELEASE 7`）
+- [x] 补丁失败不再静默：SUSFS / Maphides / lz4 / zstd / config 等核心补丁失败即中断构建，可选补丁失败打印告警
+
+## 使用方式
+
+### GitHub Actions 云端构建
+
+进入仓库 Actions 页面，选择 `fastbuild_6.6.118` 工作流，`Run workflow` 手动触发。共 18 个输入参数，关键项如下：
+
+| 参数 | 取值 | 说明 |
+|---|---|---|
+| `kernel_baseline` | `143` / `118` | 默认 143 |
+| `ksu_type` | `bakasu` / `sukisu` / `ksunext` / `ksu` / `none` | 默认 bakasu |
+| `susfs_enable` | 布尔 | 默认开启 |
+| `kpm_enable` | 布尔 | 默认关闭 |
+| `lz4_enable` | 布尔 | 默认开启，应用 lz4 1.10.0 + zstd 1.5.7 补丁 |
+| `lz4kd_enable` | 布尔 | 默认关闭，与 lz4_enable 二选一即可 |
+| `bbr_enable` | `false` / `true` / `default` | `true` 仅编入算法，`default` 编入并设为默认 |
+| `adios_enable` | 布尔 | 默认开启 |
+| `bore_enable` | 布尔 | 默认关闭，与风驰可共存（运行期互斥），按需开启 |
+| `unicode_fix` | 布尔 | 默认开启 |
+| `nomount_enable` | 布尔 | 默认关闭 |
+| `rekernel_enable` | 布尔 | 默认关闭 |
+| `baseband_guard` | 布尔 | 默认开启 |
+| `better_net` | 布尔 | 默认关闭 |
+| `droidspaces_enable` | `false` / `standard` / `extend` | 默认关闭 |
+| `ccache_update` | 布尔 | 修改编译配置或源码后需开启，用本次缓存覆盖仓库缓存 |
+| `ccache_debug` | 布尔 | 仅调试用 |
+| `kernel_suffix` | 字符串 | 内核后缀，留空使用默认，开头不要加连字符 |
+
+构建完成后，工作流会自动创建 Release 并上传 `AnyKernel3_*.zip`，同时在工作流 artifacts 中保留一份。
+
+### 本地编译
+
+```bash
+cd local
+chmod +x builder_6.6.118.sh
+./builder_6.6.118.sh
+```
+
+脚本以交互方式逐个询问基线、KSU 分支、各补丁开关，全部回车即使用默认值（143 / BakaSU / SUSFS 开 / 基带保护开 / lz4 开 / ADIOS 开）。可用环境变量覆盖部分行为，例如 `MANIFEST`、`SELF_REPO`、`SELF_BRANCH`、`ACK_TAG`。
+
+## 刷入须知
+
+- 产物是 AnyKernel3 zip，只写 boot 分区，不动 dtbo / vendor_boot 等其他分区。
+- 包内 `devicecheck=0`，即不校验机型。刷错机型会直接变砖，请确认自己的 SoC 与机型再刷。
+- 刷入前务必备份 boot 分区（可用 KernelFlasher 等工具），保留可回滚的原厂镜像。
+- 首次建议先用 `fastboot boot <boot.img>` 试启动，确认能正常开机、基带与传感器正常后再持久刷入。
+- SUSFS 需要配套管理器：KernelSU 管理器版本需 ≥ 32620（SUSFS v2.4.0 对应版本）。
+- 新版 KSU 管理器（KernelSU Next 除外）需要配合元模块（metamodule）才能正常挂载模块，首次使用或从旧版升级时请先装一个元模块。
+- 从 lz4kd 版内核换刷非 lz4kd 版之前，先关闭 zram 模块，避免开机异常。
+
+## 免责声明
+
+本项目提供的脚本与构建产物仅供学习研究使用。刷入第三方内核会使设备保修失效，并存在变砖、数据丢失、基带或传感器异常等风险，后果由使用者自行承担。请在操作前自行备份 boot 分区与个人数据，并确认设备型号与 SoC 匹配。
