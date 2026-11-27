@@ -52,12 +52,12 @@
 - [x] 添加了对[Mountify](https://github.com/backslashxx/mountify)模块的支持
 - [x] 加入Re:Kernel支持，与Freezer，NoActive等软件配合降低功耗
 - [x] 加入内核防格基带保护(By [@showdo](https://github.com/showdo))，有效防止恶意格机脚本/程序对系统分区数据的破坏
-- [x] 可选加入 [BORE 调度器](https://github.com/firelzrd/bore-scheduler) 5.9.6（已适配欧加厂商 6.6.118 树，与内置风驰 HMBIRD 调度共存；两者同开会叠加策略，建议二选一）
+- [x] 可选加入 [BORE 调度器](https://github.com/firelzrd/bore-scheduler) 5.9.6（已适配欧加厂商 6.6.118/6.6.143 树）。与内置风驰 HMBIRD 在源码层可共存、运行期天然互斥：`kernel/sched/hmbird.h` 的 `next_active_class()` 在风驰启用时直接跳过 `fair_sched_class`，反之风驰关闭时跳过 `hmbird_sched_class`，两者不会同时参与选核。默认关闭，按需在编译时开关
 - [x] 修复 unicode 零宽字符分解导致的路径绕过问题（`fs/unicode/utf8-norm.c`，来自 [@WildKernels](https://github.com/WildKernels/kernel_patches)）
 - [x] 可选编入 [NoMount](https://github.com/ZQZCC/NoMount) 内核态文件隐藏（也可改用其官方预编译 LKM）
 - [x] 基带保护升级到上游 [vc-teahouse/Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) main（替代原有的 2026-03 版 fork）
 - [x] 补丁失败不再静默：内核源码补丁（SUSFS/Maphides/lz4/zstd/config）失败即中断，可选补丁失败打印告警
-- [x] **内核源码基线可选升级到 Google ACK `android15-6.6-2026-10_r4`（6.6.143）**：以 ACK 官方 tag 归档为基线，叠加厂商 6.6.118 全部改动（`other_patch/oplus_6.6.143_overlay.patch`，186 个文件），补齐 2026 Q2~Q4 三个季度共 5601 个上游提交；KMI/ABI 与 `KMI_GENERATION=8` 不变，vermagic 由 CRCs 校验放行，vendor 模块可继续加载
+- [x] **内核源码基线可选升级到 Google ACK `android15-6.6-2026-10_r4`（6.6.143）**：以 ACK 官方 tag 归档为基线，叠加厂商 6.6.118 全部改动（`other_patch/oplus_6.6.143_overlay.patch`，183 个文件），补齐 2026 Q2~Q4 三个季度共 5601 个上游提交；KMI/ABI 与 `KMI_GENERATION=8` 不变，vermagic 由 CRCs 校验放行，vendor 模块可继续加载
 - [x] **SUSFS 补丁 143 适配**：上游 `susfs4oki` 的 `50_add_susfs_in_gki-android15-6.6.patch` 里 `fs/proc/task_mmu.c` 的 hunk#6 针对 6.6 早期"无花括号"写法，6.6.143 已合并花括号版，该 hunk 会与紧随的 hunk#7 重复并 reject。仓库内维护 `other_patch/50_add_susfs_in_gki-android15-6.6.patch`（删去被上游取代的 hunk 并修正后续行号），两套基线均零 fuzz 应用
 - [x] **lz4/zstd 补丁重建**：原 `001-lz4.patch`/`002-zstd.patch` 在 6.6.118 与 6.6.143 上均无法应用（曾被 `|| true` 静默跳过），现改为 `001-lz4-6.6.143.patch`/`002-zstd-6.6.143.patch`，两套基线实测可打，并在构建中校验版本宏
 ## 待实现：
