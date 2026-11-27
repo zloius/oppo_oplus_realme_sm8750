@@ -86,7 +86,7 @@ SUSFS: v2.4.0
 
 ### GitHub Actions
 
-在 Actions 页面选择 `fastbuild_6.6.118`，点击 `Run workflow`。共 17 个参数，默认值即为推荐配置。
+在 Actions 页面选择 `fastbuild_6.6.118`，点击 `Run workflow`。共 20 个参数，默认值即为推荐配置。
 
 `type: boolean` 参数在页面上表现为勾选框：勾选为 `true`（启用），不勾选为 `false`（关闭）。其余为下拉选项。
 
@@ -109,8 +109,21 @@ SUSFS: v2.4.0
 | `ccache_update` | `true` / `false` | `false` | 将本次 ccache 覆盖回仓库缓存，修改配置或源码后需启用 |
 | `ccache_debug` | `true` / `false` | `false` | 额外上传 ccache 调试日志 |
 | `kernel_suffix` | 自定义字符串 | 空 | 内核版本后缀，开头不要加连字符 |
+| `stock_uname_release` | 自定义字符串 | 空 | 把 `uname -r` 改成机型原厂值，编进 `UTS_RELEASE` |
+| `stock_uname_version` | 自定义字符串 | 空 | 把 `uname -v` 改成机型原厂值，形如 `#1 Wed Jul 22 09:32:35 UTC 2026` |
+| `stock_uname_compile` | 自定义字符串 | 空 | 把 `/proc/version` 的编译者改成 `user@host` |
 
 构建完成后自动创建 Release 并上传 `AnyKernel3_*.zip`，同时在 artifacts 中保留一份。
+
+### 内核标识伪装
+
+内核版本串是编进镜像的，不是运行期 hook，所以 `uname -r`、`uname -v`、`/proc/version` 三处读到的值天然一致，不依赖任何模块在线改写。
+
+- `stock_uname_release` → `UTS_RELEASE`，即 `uname -r` 与 `/proc/version` 里的版本号。填机型原厂值，例如一加 Ace5 Pro (PKR110) 的 `6.6.118-android15-8-g9bc34d5b0c79-abogki53745965-4k`。
+- `stock_uname_version` → `KBUILD_BUILD_VERSION` + `KBUILD_BUILD_TIMESTAMP`，由 `init/Makefile` 的 `filechk_uts_version` 拼成 `#N SMP PREEMPT <时间>`，即 `uname -v` 的后半段。
+- `stock_uname_compile` → `KBUILD_BUILD_USER` + `KBUILD_BUILD_HOST`，即 `/proc/version` 里括号中的 `user@host`。
+
+三项留空则保持默认行为（版本号仍为 `KERNEL_NAME` 后缀，编译者仍是 runner 名）。伪装只改标识串，不影响 KMI、vermagic 的模块校验部分。
 
 ### 本地编译
 

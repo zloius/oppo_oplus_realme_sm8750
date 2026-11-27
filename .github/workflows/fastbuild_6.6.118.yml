@@ -9,6 +9,8 @@ env:
   ACK_TAG: android15-6.6-2026-10_r4
   SUB_VERSION: ${{ github.event.inputs.kernel_baseline || '143' }}
   KERNEL_NAME: 'android15-8-g29d86c5fc9dd-abogki428889875-4k'
+  # 原写法引用了不存在的 KERNEL_SUFFIX 变量, sed 会把后缀替换成空, 这里兜底
+  KERNEL_SUFFIX_SAFE: ${{ github.event.inputs.kernel_suffix || 'custom' }}
   CCACHE_KEY: ccache-ecsv4-6.6.${{ github.event.inputs.kernel_baseline || '143' }}
 
 on:
@@ -113,6 +115,21 @@ on:
         default: 'false'
       kernel_suffix:
         description: '内核后缀(留空默认,开头别加连字符,勿加空格等影响指令运行的保留字符)'
+        required: false
+        type: string
+        default: ''
+      stock_uname_release:
+        description: '把 uname -r 伪装成机型原厂值, 编进 UTS_RELEASE 所以 uname / /proc/version / osrelease 全部一致。填原厂完整串, 留空则不伪装'
+        required: false
+        type: string
+        default: ''
+      stock_uname_version:
+        description: '把 uname -v 伪装成机型原厂值 (KBUILD_BUILD_VERSION + KBUILD_BUILD_TIMESTAMP 拼出), 形如 #1 Wed Jul 22 09:32:35 UTC 2026。留空则用构建时刻'
+        required: false
+        type: string
+        default: ''
+      stock_uname_compile:
+        description: '把 /proc/version 括号里的编译者伪装成 user@host, 留空则保留 runner 名'
         required: false
         type: string
         default: ''
@@ -621,23 +638,56 @@ jobs:
       - name: 添加制作名称
         run: |
           cd kernel_workspace
-          echo "替换内核版本后缀..."
-          if [[ -n "${{ github.event.inputs.kernel_suffix }}" ]]; then
-            echo "当前内核版本后缀：${{ github.event.inputs.kernel_suffix }}"
-            for f in ./common/scripts/setlocalversion; do
-              sed -i "\$s|echo \"\\\$res\"|echo \"-${{ github.event.inputs.kernel_suffix }}\"|" "$f"
-            done
-            sudo sed -i 's/-4k/-${{ github.event.inputs.KERNEL_SUFFIX }}/g' ./common/arch/arm64/configs/gki_defconfig
+          DEFCONFIG=./common/arch/arm64/configs/gki_defconfig
+          RELEASE='${{ github.event.inputs.stock_uname_release }}'
+          UVERSION='${{ github.event.inputs.stock_uname_version }}'
+          COMPILE_BY='${{ github.event.inputs.stock_uname_compile }}'
+
+          if [[ -n "$RELEASE" ]]; then
+            echo "伪装 uname -r: $RELEASE"
+            grep -v 'KERNELVERSION}${file_localversion}' ./common/scripts/setlocalversion > /tmp/sv.new
+            printf 'echo "%s"\n' "$RELEASE" >> /tmp/sv.new
+            cp /tmp/sv.new ./common/scripts/setlocalversion
+            chmod +x ./common/scripts/setlocalversion
+            sudo sed -i 's|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=""|' "$DEFCONFIG"
+            sudo rm -f ./common/localversion ./common/localversion-* 2>/dev/null || true
           else
-            echo "当前内核版本后缀：${{ env.KERNEL_NAME }}"
-            for f in ./common/scripts/setlocalversion; do
-              sed -i "\$s|echo \"\\\$res\"|echo \"-${{ env.KERNEL_NAME }}\"|" "$f"
-            done
-            sudo sed -i 's/-4k/-${{ env.KERNEL_NAME }}/g' ./common/arch/arm64/configs/gki_defconfig
+            echo "替换内核版本后缀..."
+            if [[ -n "${{ github.event.inputs.kernel_suffix }}" ]]; then
+              echo "当前内核版本后缀：${{ github.event.inputs.kernel_suffix }}"
+              sudo sed -i 's/-4k/-${{ env.KERNEL_SUFFIX_SAFE }}/g' "$DEFCONFIG"
+            else
+              echo "当前内核版本后缀：${{ env.KERNEL_NAME }}"
+              sudo sed -i 's/-4k/-${{ env.KERNEL_NAME }}/g' "$DEFCONFIG"
+            fi
           fi
           sed -i 's/${scm_version}//' ./common/scripts/setlocalversion
-          echo "CONFIG_LOCALVERSION_AUTO=n" >> ./common/arch/arm64/configs/gki_defconfig
-           
+          grep -q '^CONFIG_LOCALVERSION_AUTO=' "$DEFCONFIG" \
+            && sudo sed -i 's|^CONFIG_LOCALVERSION_AUTO=.*|CONFIG_LOCALVERSION_AUTO=n|' "$DEFCONFIG" \
+            || echo "CONFIG_LOCALVERSION_AUTO=n" >> "$DEFCONFIG"
+
+          # uname -v 由 KBUILD_BUILD_VERSION + KBUILD_BUILD_TIMESTAMP 拼成, 见 init/Makefile 的 filechk_uts_version
+          if [[ -n "$UVERSION" ]]; then
+            BV="$(echo "$UVERSION" | sed -n 's/^#\([0-9]\+\) .*/\1/p')"
+            BT="$(echo "$UVERSION" | sed -n 's/^#[0-9]\+ //p')"
+            if [[ -z "$BV" || -z "$BT" ]]; then
+              echo "错误: stock_uname_version 应形如 '#1 Wed Jul 22 09:32:35 UTC 2026'"
+              exit 1
+            fi
+            echo "伪装 uname -v: #$BV $BT"
+            echo "KBUILD_BUILD_VERSION=$BV" >> "$GITHUB_ENV"
+            echo "KBUILD_BUILD_TIMESTAMP=$BT" >> "$GITHUB_ENV"
+          fi
+          if [[ -n "$COMPILE_BY" ]]; then
+            if [[ "$COMPILE_BY" != *@* ]]; then
+              echo "错误: stock_uname_compile 应形如 'user@host'"
+              exit 1
+            fi
+            echo "伪装编译者: $COMPILE_BY"
+            echo "KBUILD_BUILD_USER=${COMPILE_BY%%@*}" >> "$GITHUB_ENV"
+            echo "KBUILD_BUILD_HOST=${COMPILE_BY##*@}" >> "$GITHUB_ENV"
+          fi
+
       - name: 构建内核
         run: |
           WORKDIR="$(pwd)"
@@ -717,6 +767,9 @@ jobs:
           echo "--- 编译后环境文件时间戳: ---"
           LD_PRELOAD=$PRELOAD_LIBS stat ./Makefile
           echo "内核编译完成！"
+          echo "--- Image 内实际内核标识 ---"
+          strings out/arch/arm64/boot/Image | grep -m2 '^Linux version' || true
+          strings out/arch/arm64/boot/Image | grep -m1 -E '^#1 SMP PREEMPT' || true
           echo "ccache状态："
           ccache -s
           echo "编译后空间:"

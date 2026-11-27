@@ -13,6 +13,12 @@ MANIFEST=${MANIFEST:-oppo+oplus+realme}
 SELF_REPO=${SELF_REPO:-cctv18/oppo_oplus_realme_sm8750}
 SELF_BRANCH=${SELF_BRANCH:-main}
 read -p "请输入自定义内核后缀（默认：android15-8-g29d86c5fc9dd-abogki428889875-4k）: " CUSTOM_SUFFIX
+read -p "伪装 uname -r（原厂完整版本号，如 6.6.118-android15-8-g9bc34d5b0c79-abogki53745965-4k，留空不改）：" SPOOF_RELEASE
+read -p "伪装 uname -v（原厂完整串，如 #1 Wed Jul 22 09:32:35 UTC 2026，留空不改）：" SPOOF_VERSION
+read -p "伪装编译者（/proc/version 括号里的 user@host，如 build@localhost，留空不改）：" SPOOF_COMPILE
+SPOOF_RELEASE=${SPOOF_RELEASE:-}
+SPOOF_VERSION=${SPOOF_VERSION:-}
+SPOOF_COMPILE=${SPOOF_COMPILE:-}
 CUSTOM_SUFFIX=${CUSTOM_SUFFIX:-android15-8-g29d86c5fc9dd-abogki428889875-4k}
 read -p "内核源码基线(143=Google ACK android15-6.6-2026-10_r4/6.6.143 含2026 Q2~Q4安全补丁, 118=一加官方OKI 6.6.118原样，默认：143): " KERNEL_BASELINE
 KERNEL_BASELINE=${KERNEL_BASELINE:-143}
@@ -135,14 +141,47 @@ for f in common/scripts/setlocalversion; do
   sed -i '$i res=$(echo "$res" | sed '\''s/-dirty//g'\'')' "$f"
 done
 
-# ===== 替换版本后缀 =====
-echo ">>> 替换内核版本后缀..."
-for f in ./common/scripts/setlocalversion; do
-  sed -i "\$s|echo \"\\\$res\"|echo \"-${CUSTOM_SUFFIX}\"|" "$f"
-done
-sudo sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-'${CUSTOM_SUFFIX}'"/' ./common/arch/arm64/configs/gki_defconfig
+# ===== 替换版本后缀 / 伪装 uname =====
+if [[ -n "$SPOOF_RELEASE" ]]; then
+  echo ">>> 伪装 uname -r: $SPOOF_RELEASE"
+  grep -v 'KERNELVERSION}${file_localversion}' ./common/scripts/setlocalversion > /tmp/sv.new
+  printf 'echo "%s"\n' "$SPOOF_RELEASE" >> /tmp/sv.new
+  cp /tmp/sv.new ./common/scripts/setlocalversion
+  chmod +x ./common/scripts/setlocalversion
+  sudo sed -i 's|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=""|' ./common/arch/arm64/configs/gki_defconfig
+  sudo rm -f ./common/localversion ./common/localversion-* 2>/dev/null || true
+else
+  echo ">>> 替换内核版本后缀..."
+  for f in ./common/scripts/setlocalversion; do
+    sed -i "\$s|echo \"\\\$res\"|echo \"-${CUSTOM_SUFFIX}\"|" "$f"
+  done
+  sudo sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-'${CUSTOM_SUFFIX}'"/' ./common/arch/arm64/configs/gki_defconfig
+fi
 sed -i 's/${scm_version}//' ./common/scripts/setlocalversion
-echo "CONFIG_LOCALVERSION_AUTO=n" >> ./common/arch/arm64/configs/gki_defconfig
+grep -q '^CONFIG_LOCALVERSION_AUTO=' ./common/arch/arm64/configs/gki_defconfig \
+  && sudo sed -i 's|^CONFIG_LOCALVERSION_AUTO=.*|CONFIG_LOCALVERSION_AUTO=n|' ./common/arch/arm64/configs/gki_defconfig \
+  || echo "CONFIG_LOCALVERSION_AUTO=n" >> ./common/arch/arm64/configs/gki_defconfig
+
+if [[ -n "$SPOOF_VERSION" ]]; then
+  SPOOF_BV="$(echo "$SPOOF_VERSION" | sed -n 's/^#\([0-9]\+\) .*/\1/p')"
+  SPOOF_BT="$(echo "$SPOOF_VERSION" | sed -n 's/^#[0-9]\+ //p')"
+  if [[ -z "$SPOOF_BV" || -z "$SPOOF_BT" ]]; then
+    echo "错误: 伪装 uname -v 应形如 '#1 Wed Jul 22 09:32:35 UTC 2026'"
+    exit 1
+  fi
+  echo ">>> 伪装 uname -v: #$SPOOF_BV $SPOOF_BT"
+  export KBUILD_BUILD_VERSION="$SPOOF_BV"
+  export KBUILD_BUILD_TIMESTAMP="$SPOOF_BT"
+fi
+if [[ -n "$SPOOF_COMPILE" ]]; then
+  if [[ "$SPOOF_COMPILE" != *@* ]]; then
+    echo "错误: 伪装编译者应形如 'user@host'"
+    exit 1
+  fi
+  echo ">>> 伪装编译者: $SPOOF_COMPILE"
+  export KBUILD_BUILD_USER="${SPOOF_COMPILE%%@*}"
+  export KBUILD_BUILD_HOST="${SPOOF_COMPILE##*@}"
+fi
 
 # ===== 拉取 KSU 并设置版本号 =====
 if [[ $KSU_BRANCH == [yYrR] ]]; then
