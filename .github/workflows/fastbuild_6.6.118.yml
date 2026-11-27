@@ -49,7 +49,7 @@ on:
         type: boolean
         default: 'true'
       lz4kd_enable:
-        description: '是否安装 LZ4KD 补丁(若已开启lz4+zstd补丁则可不开启)'
+        description: '是否安装 LZ4KD 补丁(与 lz4 1.10.0+zstd 1.5.7 补丁二选一, 两个都开会直接报错终止; 用 lz4kd 需配套 lz4kd 版 zram.ko)'
         required: true
         type: boolean
         default: 'false'
@@ -72,10 +72,10 @@ on:
           - 'standard'
           - 'extend'
       better_net:
-        description: '是否开启网络功能拓展配置(用于为ipset及需要iptables等高级网络功能内核支持的程序提供支持)'
+        description: '是否开启网络功能拓展配置(ipset / iptables 扩展 / IPv6 NAT 等; 需要 ipset 或高级防火墙功能就打开)'
         required: true
         type: boolean
-        default: 'false'
+        default: 'true'
       adios_enable:
         description: '是否启用ADIOS IO调度器支持(提升IO读写性能)'
         required: true
@@ -91,16 +91,11 @@ on:
         required: true
         type: boolean
         default: 'true'
-      nomount_enable:
-        description: '是否编入NoMount内核态隐藏(no-mount文件隐藏; GKI也可改用其预编译LKM, 编入内核会占用少量常驻内存)'
-        required: true
-        type: boolean
-        default: 'false'
       rekernel_enable:
-        description: '是否启用Re-Kernel支持(与Freezer/NoActive等软件配合, 提升应用冻结能力)'
+        description: '是否启用Re-Kernel支持(与Freezer/NoActive等软件配合, 提升应用冻结能力; 装了NoActive就打开它)'
         required: true
         type: boolean
-        default: 'false'
+        default: 'true'
       baseband_guard:
         description: '是否开启内核级基带保护(阻止一切对非用户分区的写入，有效防止格机)'
         required: true
@@ -363,8 +358,16 @@ jobs:
             echo "警告: 该补丁未应用(与当前版本不兼容, 已跳过, 不影响主要功能)"
           fi
           
+      - name: 检查 lz4 与 lz4kd 互斥
+        if: inputs.lz4_enable && inputs.lz4kd_enable
+        run: |
+          echo "错误: lz4_enable 与 lz4kd_enable 不能同时开启。"
+          echo "两者都会修改 zram 的 crypto 层，同时应用必然冲突。"
+          echo "请二选一：要标准 lz4 1.10.0 + zstd 1.5.7 就关掉 lz4kd_enable。"
+          exit 1
+
       - name: 应用lz4 1.10.0 & zstd 1.5.7补丁
-        if: inputs.lz4_enable
+        if: inputs.lz4_enable && !inputs.lz4kd_enable
         run: |
           echo "正在添加lz4 1.10.0 & zstd 1.5.7补丁…"
           cd kernel_workspace
@@ -408,15 +411,6 @@ jobs:
           cd kernel_workspace/common
           wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/unicode_bypass_fix_6.1+.patch -O /tmp/unicode_fix.patch
           patch -p1 -F 3 < /tmp/unicode_fix.patch
-
-      - name: 应用 NoMount 内核态补丁
-        if: inputs.nomount_enable
-        run: |
-          echo "正在添加NoMount内核态隐藏补丁…"
-          cd kernel_workspace/common
-          git clone --depth=1 -b my https://github.com/ZQZCC/NoMount.git NoMount
-          bash NoMount/kernel/setup.sh
-          grep -q 'CONFIG_NOMOUNT=y' arch/arm64/configs/gki_defconfig || echo "CONFIG_NOMOUNT=y" >> arch/arm64/configs/gki_defconfig
 
       - name: 添加SUSFS 配置项
         if: inputs.susfs_enable

@@ -25,9 +25,14 @@ read -p "KSU分支版本(r=BakaSU, y=SukiSU Ultra, n=KernelSU Next, k=KSU, l=lkm
 KSU_BRANCH=${KSU_BRANCH:-r}
 read -p "是否应用 lz4 1.10.0 & zstd 1.5.7 补丁？(y/n，默认：y): " APPLY_LZ4
 APPLY_LZ4=${APPLY_LZ4:-y}
-read -p "是否应用 lz4kd 补丁？(y/n，默认：n): " APPLY_LZ4KD
+read -p "是否应用 lz4kd 补丁？(y/n，默认：n；与 lz4 1.10.0+zstd 1.5.7 补丁二选一): " APPLY_LZ4KD
 APPLY_LZ4KD=${APPLY_LZ4KD:-n}
-read -p "是否启用网络功能增强优化配置？(y/n，默认：y): " APPLY_BETTERNET
+if [[ "$APPLY_LZ4" == [yY] && "$APPLY_LZ4KD" == [yY] ]]; then
+  echo ">>> 错误: lz4 与 lz4kd 补丁不能同时应用（两者都修改 zram 的 crypto 层，必然冲突）。" >&2
+  echo ">>> 请二选一后重新运行。" >&2
+  exit 1
+fi
+read -p "是否启用网络功能增强优化配置？(y/n，默认：y；需要 ipset 或高级防火墙功能就开): " APPLY_BETTERNET
 APPLY_BETTERNET=${APPLY_BETTERNET:-y}
 read -p "是否添加 BBR 等一系列拥塞控制算法？(y添加/n禁用/d默认，默认：n): " APPLY_BBR
 APPLY_BBR=${APPLY_BBR:-n}
@@ -35,16 +40,14 @@ read -p "是否添加 Droidspaces 容器支持？(n禁用/s标准/e扩展，默�
 APPLY_DROIDSPACES=${APPLY_DROIDSPACES:-n}
 read -p "是否启用ADIOS调度器？(y/n，默认：y): " APPLY_ADIOS
 APPLY_ADIOS=${APPLY_ADIOS:-y}
-read -p "是否启用Re-Kernel？(y/n，默认：n): " APPLY_REKERNEL
-APPLY_REKERNEL=${APPLY_REKERNEL:-n}
+read -p "是否启用Re-Kernel？(y/n，默认：y；配合 NoActive / Freezer 使用): " APPLY_REKERNEL
+APPLY_REKERNEL=${APPLY_REKERNEL:-y}
 read -p "是否启用内核级基带保护？(y/n，默认：y): " APPLY_BBG
 APPLY_BBG=${APPLY_BBG:-y}
-read -p "是否启用BORE调度器？(y/n，默认：n；与风驰HMBIRD调度叠加, 建议二选一): " APPLY_BORE
+read -p "是否启用BORE调度器？(y/n，默认：n；与风驰HMBIRD可共存, 运行期互斥): " APPLY_BORE
 APPLY_BORE=${APPLY_BORE:-n}
 read -p "是否应用unicode路径修复？(y/n，默认：y): " APPLY_UNICODE_FIX
 APPLY_UNICODE_FIX=${APPLY_UNICODE_FIX:-y}
-read -p "是否编入NoMount内核态隐藏？(y/n，默认：n；也可用官方预编译LKM): " APPLY_NOMOUNT
-APPLY_NOMOUNT=${APPLY_NOMOUNT:-n}
 
 if [[ "$KSU_BRANCH" == "y" || "$KSU_BRANCH" == "Y" ]]; then
   KSU_TYPE="SukiSU Ultra"
@@ -76,7 +79,6 @@ echo "启用内核级基带保护: $APPLY_BBG"
 echo "内核源码基线: $KERNEL_BASELINE"
 echo "启用BORE调度器: $APPLY_BORE"
 echo "应用unicode路径修复: $APPLY_UNICODE_FIX"
-echo "编入NoMount内核态隐藏: $APPLY_NOMOUNT"
 echo "===================="
 echo
 
@@ -252,17 +254,6 @@ if [[ "$APPLY_UNICODE_FIX" == [yY] ]]; then
   cd "$WORKDIR/kernel_workspace"
 else
   echo ">>> 跳过 unicode 路径修复补丁..."
-fi
-
-# ===== 应用 NoMount 内核态补丁 =====
-if [[ "$APPLY_NOMOUNT" == [yY] ]]; then
-  echo ">>> 应用 NoMount 内核态隐藏补丁..."
-  cd "$WORKDIR/kernel_workspace/common"
-  git clone --depth=1 -b my https://github.com/ZQZCC/NoMount.git NoMount
-  bash NoMount/kernel/setup.sh
-  cd "$WORKDIR/kernel_workspace"
-else
-  echo ">>> 跳过 NoMount 内核态补丁..."
 fi
 
 # ===== 添加 defconfig 配置项 =====
@@ -441,12 +432,9 @@ if [[ "$APPLY_BBG" == "y" || "$APPLY_BBG" == "Y" ]]; then
   cd ..
 fi
 
-# ===== 启用 BORE / unicode / NoMount 对应配置项 =====
+# ===== 启用 BORE / unicode 对应配置项 =====
 if [[ "$APPLY_BORE" == [yY] ]]; then
   echo "CONFIG_SCHED_BORE=y" >> "$DEFCONFIG_FILE"
-fi
-if [[ "$APPLY_NOMOUNT" == [yY] ]]; then
-  echo "CONFIG_NOMOUNT=y" >> "$DEFCONFIG_FILE"
 fi
 
 # ===== 禁用 defconfig 检查 =====
