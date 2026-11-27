@@ -9,14 +9,6 @@
 
 仓库地址：[zloius/oppo_oplus_realme_sm8750](https://github.com/zloius/oppo_oplus_realme_sm8750)。工程名 FengchiKernel-Builder 指这套构建工程本身，不改变仓库 slug。
 
-## 这个项目的初衷
-
-上游项目最初是为了绕开三个现实问题，本项目继续沿着这条路线做：
-
-- 厂商开源不完整。发布出来的内核代码只开了一半，部分代码用官方配置 xml 根本编译不过，个别机型甚至没有可用的编译配置 xml。
-- 官方 Bazel 编译链路不稳。构建过程容易出现难以定位的错误，公开资料里几乎没有可用的排错参考，对不熟悉这套工具链的人门槛很高。
-- f2fs 被厂商深度魔改。欧加真机型刷入标准 GKI 内核后，不清空 data 分区就无法正常开机，这是 GKI 免清 data 刷入一直没落地的直接原因。
-
 ## 鸣谢 / Credits
 
 本项目是在 @cctv18 的 [oppo_oplus_realme_sm8750](https://github.com/cctv18/oppo_oplus_realme_sm8750) 基础上二次开发的，原项目的脚本框架、ccache-ECS 缓存方案与绝大多数补丁移植工作均由其完成。
@@ -132,28 +124,30 @@ SUSFS: v2.4.0
 
 ### GitHub Actions 云端构建
 
-进入仓库 Actions 页面，选择 `fastbuild_6.6.118` 工作流，`Run workflow` 手动触发。共 18 个输入参数，关键项如下：
+进入仓库 Actions 页面，选择 `fastbuild_6.6.118` 工作流，`Run workflow` 手动触发。共 18 个输入参数。
 
-| 参数 | 取值 | 说明 |
-|---|---|---|
-| `kernel_baseline` | `143` / `118` | 默认 143 |
-| `ksu_type` | `bakasu` / `sukisu` / `ksunext` / `ksu` / `none` | 默认 bakasu |
-| `susfs_enable` | 布尔 | 默认开启 |
-| `kpm_enable` | 布尔 | 默认关闭 |
-| `lz4_enable` | 布尔 | 默认开启，应用 lz4 1.10.0 + zstd 1.5.7 补丁 |
-| `lz4kd_enable` | 布尔 | 默认关闭，与 lz4_enable 二选一即可 |
-| `bbr_enable` | `false` / `true` / `default` | `true` 仅编入算法，`default` 编入并设为默认 |
-| `adios_enable` | 布尔 | 默认开启 |
-| `bore_enable` | 布尔 | 默认关闭，与风驰可共存（运行期互斥），按需开启 |
-| `unicode_fix` | 布尔 | 默认开启 |
-| `nomount_enable` | 布尔 | 默认关闭 |
-| `rekernel_enable` | 布尔 | 默认关闭 |
-| `baseband_guard` | 布尔 | 默认开启 |
-| `better_net` | 布尔 | 默认关闭 |
-| `droidspaces_enable` | `false` / `standard` / `extend` | 默认关闭 |
-| `ccache_update` | 布尔 | 修改编译配置或源码后需开启，用本次缓存覆盖仓库缓存 |
-| `ccache_debug` | 布尔 | 仅调试用 |
-| `kernel_suffix` | 字符串 | 内核后缀，留空使用默认，开头不要加连字符 |
+标为 `true` / `false` 的参数在页面上是一个勾选框：**勾上等于 `true`（开启），不勾等于 `false`（关闭）**。下表「默认」列是直接点 Run 不动的结果。
+
+| 参数 | 可选值 | 默认 | 作用 |
+|---|---|---|---|
+| `kernel_baseline` | `143` / `118` | `143` | 内核源码基线。`143` = Google ACK 6.6.143，`118` = 一加官方 OKI 6.6.118 |
+| `ksu_type` | `bakasu` / `sukisu` / `ksunext` / `ksu` / `none` | `bakasu` | KernelSU 分支。`none` = 不带 Root |
+| `susfs_enable` | `true` / `false` | `true` | SUSFS 隐藏。关掉则不带 SUSFS 相关功能 |
+| `kpm_enable` | `true` / `false` | `false` | 编入 KPM（KPatch-Next 实现）。需要 KPM 模块才开 |
+| `lz4_enable` | `true` / `false` | `true` | 应用 lz4 1.10.0 + zstd 1.5.7 补丁 |
+| `lz4kd_enable` | `true` / `false` | `false` | LZ4KD 补丁。与 `lz4_enable` 二选一，别同时开 |
+| `bbr_enable` | `false` / `true` / `default` | `false` | `true` 只编入 BBR 算法，`default` 编入并把默认拥塞控制改成 BBR |
+| `adios_enable` | `true` / `false` | `true` | ADIOS IO 调度器，并把所有块设备默认调度器设为 ADIOS |
+| `bore_enable` | `true` / `false` | `false` | BORE 调度器。与风驰可共存（运行期互斥），按需开启 |
+| `unicode_fix` | `true` / `false` | `true` | unicode 零宽字符路径绕过修复 |
+| `nomount_enable` | `true` / `false` | `false` | NoMount 文件隐藏编入内核（GKI 也可用它的预编译 LKM，不必编入） |
+| `rekernel_enable` | `true` / `false` | `false` | Re:Kernel，配合 Freezer / NoActive 提升冻结能力 |
+| `baseband_guard` | `true` / `false` | `true` | 基带保护，阻止对非用户分区的写入（防格机） |
+| `better_net` | `true` / `false` | `false` | ipset / iptables 扩展 / IPv6 NAT / BPF 流解析等网络增强 |
+| `droidspaces_enable` | `false` / `standard` / `extend` | `false` | Droidspaces 容器。`standard` = 容器 + ntsync，`extend` = 再加 evdi 等测试项 |
+| `ccache_update` | `true` / `false` | `false` | 把本次 ccache 覆盖回仓库缓存。改了配置或源码后要开 |
+| `ccache_debug` | `true` / `false` | `false` | 额外上传 ccache 调试日志，排错用 |
+| `kernel_suffix` | 自定义字符串 | 空 | 内核版本后缀。留空用默认，开头不要加连字符 |
 
 构建完成后，工作流会自动创建 Release 并上传 `AnyKernel3_*.zip`，同时在工作流 artifacts 中保留一份。
 
