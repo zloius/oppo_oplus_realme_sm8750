@@ -129,10 +129,10 @@ on:
         type: string
         default: ''
       stock_uname_compile:
-        description: '把 /proc/version 括号里的编译者伪装成 user@host, 留空则保留 runner 名'
+        description: '把 /proc/version 括号里的编译者伪装成 user@host, 留空则用 build-user@build-host'
         required: false
         type: string
-        default: ''
+        default: 'build-user@build-host'
 
 jobs:
   build:
@@ -311,7 +311,7 @@ jobs:
           if [[ ${{ github.event.inputs.ksu_type }} == "sukisu" || ${{ github.event.inputs.ksu_type }} == "bakasu" ]]; then
             echo "正在配置BakaSU（由于SukiSU长期未维护无法正常编译，且BakaSU兼容sukisu管理器，故SukiSU源码仓库已重定向为bakasu）..."
             curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/refs/heads/main/kernel/setup.sh" | bash -s main
-            echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%@cctv18"' >> ./common/arch/arm64/configs/gki_defconfig
+            echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%"' >> ./common/arch/arm64/configs/gki_defconfig
             cd ./KernelSU
             # 生成自定义版本号（基于提交计数）, 失败时使用 114514
             KSU_VERSION=$(expr $(git rev-list --count main) + 30700 2>/dev/null || echo 114514)
@@ -651,6 +651,15 @@ jobs:
             chmod +x ./common/scripts/setlocalversion
             sudo sed -i 's|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=""|' "$DEFCONFIG"
             sudo rm -f ./common/localversion ./common/localversion-* 2>/dev/null || true
+            # /proc/config.gz 的版本行与 KSU 名称串也一并改成与原机一致
+            FAKE_KVER="$(echo "$RELEASE" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')"
+            if [[ -n "$FAKE_KVER" ]]; then
+              echo "FAKE_KVER=$FAKE_KVER" >> "$GITHUB_ENV"
+            fi
+            echo "FAKE_FULL_NAME=%TAG_NAME%-%COMMIT_SHA%" >> "$GITHUB_ENV"
+            if [[ -z "$COMPILE_BY" ]]; then
+              COMPILE_BY='build-user@build-host'
+            fi
           else
             echo "替换内核版本后缀..."
             if [[ -n "${{ github.event.inputs.kernel_suffix }}" ]]; then
@@ -713,6 +722,8 @@ jobs:
           echo "sloppiness = file_stat_matches,include_file_ctime,include_file_mtime,pch_defines,file_macro,time_macros" >> "$CCACHE_DIR/ccache.conf"
           
           cd kernel_workspace/common
+          export FAKE_KVER="${FAKE_KVER:-}"
+          export FAKE_FULL_NAME="${FAKE_FULL_NAME:-}"
           wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/lib/libfakestat.so
           wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/lib/libfaketimeMT.so
           chmod 777 ./*.so

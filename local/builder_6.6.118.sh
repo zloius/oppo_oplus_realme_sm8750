@@ -182,12 +182,21 @@ if [[ -n "$SPOOF_COMPILE" ]]; then
   export KBUILD_BUILD_USER="${SPOOF_COMPILE%%@*}"
   export KBUILD_BUILD_HOST="${SPOOF_COMPILE##*@}"
 fi
+if [[ -z "$SPOOF_COMPILE" ]]; then
+  export KBUILD_BUILD_USER="build-user"
+  export KBUILD_BUILD_HOST="build-host"
+fi
+# /proc/config.gz 的版本行与 KSU 名称串也改成与原机一致
+if [[ -n "$SPOOF_RELEASE" ]]; then
+  export FAKE_KVER="$(echo "$SPOOF_RELEASE" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')"
+fi
+export FAKE_FULL_NAME="%TAG_NAME%-%COMMIT_SHA%"
 
 # ===== 拉取 KSU 并设置版本号 =====
 if [[ $KSU_BRANCH == [yYrR] ]]; then
   echo ">>> 拉取 BakaSU 并设置版本（由于SukiSU长期未维护无法正常编译，且BakaSU兼容sukisu管理器，故SukiSU源码仓库已重定向为bakasu）..."
   curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash -s main
-  echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%@cctv18"' >> ./common/arch/arm64/configs/gki_defconfig
+  echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%"' >> ./common/arch/arm64/configs/gki_defconfig
 elif [[ "$KSU_BRANCH" == "n" || "$KSU_BRANCH" == "N" ]]; then
   echo ">>> 拉取 KernelSU Next 并设置版本..."
   curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/refs/heads/dev-susfs/kernel/setup.sh" | bash -s dev-susfs
@@ -483,6 +492,8 @@ sed -i 's/check_defconfig//' ./common/build.config.gki
 # ===== 编译内核 =====
 echo ">>> 开始编译内核..."
 cd common
+export FAKE_KVER="${FAKE_KVER:-}"
+export FAKE_FULL_NAME="${FAKE_FULL_NAME:-}"
 make -j$(nproc --all) LLVM=-18 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnuabeihf- CC=clang LD=ld.lld HOSTCC=clang HOSTLD=ld.lld O=out KCFLAGS+=-O2 KCFLAGS+=-Wno-error gki_defconfig all
 echo ">>> 内核编译成功！"
 

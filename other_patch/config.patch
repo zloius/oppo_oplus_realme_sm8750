@@ -1,8 +1,8 @@
 diff --git a/kernel/Makefile b/kernel/Makefile
-index df02908..f654c9b 100644
+index dd97eb4..65153ae 100644
 --- a/kernel/Makefile
 +++ b/kernel/Makefile
-@@ -154,8 +154,27 @@ $(obj)/config_data.gz: $(obj)/config_data FORCE
+@@ -153,8 +153,35 @@ $(obj)/config_data.gz: $(obj)/config_data FORCE
  
  filechk_cat = cat $<
  
@@ -21,7 +21,15 @@ index df02908..f654c9b 100644
 +		echo "kernel: Warning: CONFIG_IP6_NF_NAT not found in config_data"; \
 +	fi; \
 +	echo "kernel: Final CONFIG_IP6_NF_NAT value in config_data: "; \
-+	grep 'CONFIG_IP6_NF_NAT' $@ || echo "kernel: (not present)"
++	grep 'CONFIG_IP6_NF_NAT' $@ || echo "kernel: (not present)"; \
++	if [ -n "$$FAKE_KVER" ]; then \
++		sed -i "s|^# .* [0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]* Kernel Configuration$$|# Linux/arm64 $$FAKE_KVER Kernel Configuration|" $@; \
++		echo "kernel: config_data version line rewritten to $$FAKE_KVER"; \
++	fi; \
++	if [ -n "$$FAKE_FULL_NAME" ]; then \
++		sed -i "s|^CONFIG_KSU_FULL_NAME_FORMAT=.*|CONFIG_KSU_FULL_NAME_FORMAT=\"$$FAKE_FULL_NAME\"|" $@; \
++		echo "kernel: config_data KSU_FULL_NAME_FORMAT rewritten"; \
++	fi
 +endef
 +
  $(obj)/config_data: $(KCONFIG_CONFIG) FORCE

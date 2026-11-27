@@ -111,7 +111,7 @@ SUSFS: v2.4.0
 | `kernel_suffix` | 自定义字符串 | 空 | 内核版本后缀，开头不要加连字符 |
 | `stock_uname_release` | 自定义字符串 | 空 | 把 `uname -r` 改成机型原厂值，编进 `UTS_RELEASE` |
 | `stock_uname_version` | 自定义字符串 | 空 | 把 `uname -v` 改成机型原厂值，形如 `#1 Wed Jul 22 09:32:35 UTC 2026` |
-| `stock_uname_compile` | 自定义字符串 | 空 | 把 `/proc/version` 的编译者改成 `user@host` |
+| `stock_uname_compile` | 自定义字符串 | `build-user@build-host` | 把 `/proc/version` 的编译者改成 AOSP 惯例的 `user@host` |
 
 构建完成后自动创建 Release 并上传 `AnyKernel3_*.zip`，同时在 artifacts 中保留一份。
 
@@ -121,9 +121,11 @@ SUSFS: v2.4.0
 
 - `stock_uname_release` → `UTS_RELEASE`，即 `uname -r` 与 `/proc/version` 里的版本号。填机型原厂值，例如一加 Ace5 Pro (PKR110) 的 `6.6.118-android15-8-g9bc34d5b0c79-abogki53745965-4k`。
 - `stock_uname_version` → `KBUILD_BUILD_VERSION` + `KBUILD_BUILD_TIMESTAMP`，由 `init/Makefile` 的 `filechk_uts_version` 拼成 `#N SMP PREEMPT <时间>`，即 `uname -v` 的后半段。
-- `stock_uname_compile` → `KBUILD_BUILD_USER` + `KBUILD_BUILD_HOST`，即 `/proc/version` 里括号中的 `user@host`。
+- `stock_uname_compile` → `KBUILD_BUILD_USER` + `KBUILD_BUILD_HOST`，即 `/proc/version` 里括号中的 `user@host`。默认 `build-user@build-host`，这是 AOSP 官方 `kernel/build/_setup_env.sh` 里的标准写法。
 
-三项留空则保持默认行为（版本号仍为 `KERNEL_NAME` 后缀，编译者仍是 runner 名）。伪装只改标识串，不影响 KMI、vermagic 的模块校验部分。
+除这三项，构建流程还会把 `/proc/config.gz` 里的 `# Linux/arm64 6.6.143 Kernel Configuration` 版本行与 `CONFIG_KSU_FULL_NAME_FORMAT`（原值带 `@cctv18` 后缀）改成与伪装后的版本号一致，避免这两处把真实基线漏出去。
+
+三项留空则保持默认行为（版本号仍为 `KERNEL_NAME` 后缀，编译者仍是 `build-user@build-host`）。伪装只改标识串，不影响 KMI、vermagic 的模块校验部分。
 
 ### 本地编译
 
