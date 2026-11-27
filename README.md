@@ -13,6 +13,22 @@
 - 绿厂官方摆烂，代码开源开一半，导致部分内核代码无法通过已有的配置xml正常编译，甚至没有编译配置xml；
 - 官方使用的 Bazel 编译器过于不稳定且低效，容易出现各种各样莫名其妙的错误，且全网几乎找不到任何有效解决方法，对于新手极不友好；
 - 由于绿厂魔改内核f2fs代码，导致欧加真机型刷入GKI内核后不清空data分区就无法正常开机。
+## 内核源码基线选择
+
+`6.6.118` workflow 与 `local/builder_6.6.118.sh` 提供 `kernel_baseline` / `KERNEL_BASELINE` 开关：
+
+| 值 | 源码 | 说明 |
+|---|---|---|
+| `143`（默认） | Google ACK `android15-6.6-2026-10_r4` = 6.6.143 + 厂商 overlay | 含 2026 Q2~Q4 三个季度安全补丁（5601 个上游提交）。构建时从 `android.googlesource.com` 拉 238MB tag 归档，再打 `other_patch/oplus_6.6.143_overlay.patch` 叠加欧加厂商改动 |
+| `118` | 一加官方 OKI `oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118` | 原样官方源码，等同上游原脚本行为 |
+
+两条基线的差异（已实测）：
+
+- 厂商树 = ACK `2026-01_r22` + 62 个改动文件 + 125 个新增文件，其余 82267 个文件逐字节相同；因此 overlay 只有 186 个文件、冲突 5 处（均已解决并固化为补丁）。
+- `android/abi_gki_aarch64*` 在 118→143 之间零变动，`KMI_GENERATION=8` 不变。
+- `kernel/module/version.c` 的 `same_magic()` 在有 CRCs 时跳过版本号 token，故 vermagic 只差 `6.6.143` / `6.6.118` 不会阻止 vendor 模块加载。
+- 143 已内置 `CVE-2026-43499`(rtmutex) 与风驰补丁，选 143 时这两个补丁自动跳过。
+
 ## 本项目的主要内容(及计划)
 - 提供 OKI（官方源码）/ GKI（谷歌通用内核源码）双编译模式，OKI保留官方驱动/调度，GKI兼容性更强（无需相同内核小版本即可刷入）；
 - 为 GKI 移植官方内核的f2fs源码，使 GKI 内核可以和官方 OKI 内核一样，刷入后可保留数据正常开机，不需要清空data ~~（新建文件夹）~~；
@@ -40,6 +56,8 @@
 - [x] 可选编入 [NoMount](https://github.com/ZQZCC/NoMount) 内核态文件隐藏（也可改用其官方预编译 LKM）
 - [x] 基带保护升级到上游 [vc-teahouse/Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) main（替代原有的 2026-03 版 fork）
 - [x] 补丁失败不再静默：内核源码补丁（SUSFS/Maphides/lz4/zstd/config）失败即中断，可选补丁失败打印告警
+- [x] **内核源码基线可选升级到 Google ACK `android15-6.6-2026-10_r4`（6.6.143）**：以 ACK 官方 tag 归档为基线，叠加厂商 6.6.118 全部改动（`other_patch/oplus_6.6.143_overlay.patch`，186 个文件），补齐 2026 Q2~Q4 三个季度共 5601 个上游提交；KMI/ABI 与 `KMI_GENERATION=8` 不变，vermagic 由 CRCs 校验放行，vendor 模块可继续加载
+- [x] **lz4/zstd 补丁重建**：原 `001-lz4.patch`/`002-zstd.patch` 在 6.6.118 与 6.6.143 上均无法应用（曾被 `|| true` 静默跳过），现改为 `001-lz4-6.6.143.patch`/`002-zstd-6.6.143.patch`，两套基线实测可打，并在构建中校验版本宏
 ## 待实现：
 - [ ] 欧加真 SM8750 通用GKI内核（移植一加f2fs源码，实现免清data刷入）
 - [ ] zram内置化，无需外置zram.ko挂载 ~~（有了新版 lz4&zstd 补丁真的还有必要吗）~~

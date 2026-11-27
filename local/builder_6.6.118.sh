@@ -14,6 +14,9 @@ SELF_REPO=${SELF_REPO:-cctv18/oppo_oplus_realme_sm8750}
 SELF_BRANCH=${SELF_BRANCH:-main}
 read -p "请输入自定义内核后缀（默认：android15-8-g29d86c5fc9dd-abogki428889875-4k）: " CUSTOM_SUFFIX
 CUSTOM_SUFFIX=${CUSTOM_SUFFIX:-android15-8-g29d86c5fc9dd-abogki428889875-4k}
+read -p "内核源码基线(143=Google ACK android15-6.6-2026-10_r4/6.6.143 含2026 Q2~Q4安全补丁, 118=一加官方OKI 6.6.118原样，默认：143): " KERNEL_BASELINE
+KERNEL_BASELINE=${KERNEL_BASELINE:-143}
+ACK_TAG=${ACK_TAG:-android15-6.6-2026-10_r4}
 read -p "是否启用susfs？(y/n，默认：y): " APPLY_SUSFS
 APPLY_SUSFS=${APPLY_SUSFS:-y}
 read -p "是否启用 KPM？(y-启用 KpatchNext独立kpm实现, n-关闭kpm，默认：n): " USE_PATCH_LINUX
@@ -70,6 +73,7 @@ echo "应用 Droidspaces 容器支持: $APPLY_DROIDSPACES"
 echo "启用ADIOS调度器: $APPLY_ADIOS"
 echo "启用Re-Kernel: $APPLY_REKERNEL"
 echo "启用内核级基带保护: $APPLY_BBG"
+echo "内核源码基线: $KERNEL_BASELINE"
 echo "启用BORE调度器: $APPLY_BORE"
 echo "应用unicode路径修复: $APPLY_UNICODE_FIX"
 echo "编入NoMount内核态隐藏: $APPLY_NOMOUNT"
@@ -99,11 +103,25 @@ SU rm -rf ./llvm.sh && wget https://apt.llvm.org/llvm.sh && chmod +x llvm.sh
 SU ./llvm.sh 18 all
 
 # ===== 初始化仓库 =====
-echo ">>> 初始化仓库..."
+echo ">>> 初始化仓库（基线: $KERNEL_BASELINE）..."
 rm -rf kernel_workspace
 mkdir kernel_workspace
 cd kernel_workspace
-git clone --depth=1 https://github.com/cctv18/android_kernel_common_oneplus_sm8750 -b oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118 common
+if [[ "$KERNEL_BASELINE" == "143" ]]; then
+  # ACK 官方 tag 归档，解出即完整 6.6.143 树
+  wget -q "https://android.googlesource.com/kernel/common/+archive/refs/tags/$ACK_TAG.tar.gz" -O common.tar.gz
+  mkdir -p common
+  tar -xzf common.tar.gz -C common
+  rm -f common.tar.gz
+  wget -q "https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/oplus_6.6.143_overlay.patch" -O overlay.patch
+  ( cd common && patch -p1 -F 3 --no-backup-if-mismatch < ../overlay.patch )
+  rm -f overlay.patch
+  echo ">>> ACK $ACK_TAG 基线 + 厂商 overlay 就绪"
+else
+  git clone --depth=1 https://github.com/cctv18/android_kernel_common_oneplus_sm8750 -b oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118 common
+  echo ">>> 一加官方 OKI 6.6.118 基线就绪"
+fi
+echo ">>> 内核 sublevel: $(sed -n 's/^SUBLEVEL = //p' common/Makefile)"
 echo ">>> 初始化仓库完成"
 
 # ===== 清除 abi 文件、去除 -dirty 后缀 =====
@@ -180,12 +198,12 @@ cd "$WORKDIR/kernel_workspace"
 if [[ "$APPLY_LZ4" == "y" || "$APPLY_LZ4" == "Y" ]]; then
   echo ">>> 正在添加lz4 1.10.0 & zstd 1.5.7补丁..."
   git clone --depth=1 -b $SELF_BRANCH https://github.com/$SELF_REPO.git
-  cp ./oppo_oplus_realme_sm8750/zram_patch/001-lz4.patch ./common/
-  cp ./oppo_oplus_realme_sm8750/zram_patch/lz4armv8.S ./common/lib
-  cp ./oppo_oplus_realme_sm8750/zram_patch/002-zstd.patch ./common/
   cd "$WORKDIR/kernel_workspace/common"
-  git apply -p1 < 001-lz4.patch
-  patch -p1 -F 3 < 002-zstd.patch
+  # 补丁已在 6.6.118 与 6.6.143+overlay 两套基线上预验证，失败即中断
+  patch -p1 -F 3 --no-backup-if-mismatch < ../oppo_oplus_realme_sm8750/zram_patch/001-lz4-6.6.143.patch
+  patch -p1 -F 3 --no-backup-if-mismatch < ../oppo_oplus_realme_sm8750/zram_patch/002-zstd-6.6.143.patch
+  grep -q 'LZ4_VERSION_MINOR 10' lib/lz4/lz4.h || { echo "错误: lz4 版本校验失败"; exit 1; }
+  grep -q 'ZSTD_VERSION_RELEASE  7' include/linux/zstd_lib.h || { echo "错误: zstd 版本校验失败"; exit 1; }
   cd "$WORKDIR/kernel_workspace"
 else
   echo ">>> 跳过 LZ4&ZSTD 补丁..."
@@ -279,8 +297,12 @@ echo "CONFIG_HEADERS_INSTALL=n" >> "$DEFCONFIG_FILE"
 
 # 应用 CVE_2026_43499 修复补丁
 cd common
-wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/cve-2026-43499-rtmutex-6.6.patch
-patch -p1 -F 3 < cve-2026-43499-rtmutex-6.6.patch
+if [[ "$KERNEL_BASELINE" == "118" ]]; then
+  wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/cve-2026-43499-rtmutex-6.6.patch
+  patch -p1 -F 3 < cve-2026-43499-rtmutex-6.6.patch
+else
+  echo ">>> 基线 $KERNEL_BASELINE 已包含 CVE-2026-43499(rtmutex) 修复，跳过"
+fi
 cd ..
 
 # 仅在启用了 LZ4KD 补丁时添加相关算法支持

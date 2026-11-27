@@ -4,13 +4,24 @@ env:
   TZ: Asia/Shanghai
   ANDROID_VERSION: 'android15'
   KERNEL_VERSION: '6.6'
-  SUB_VERSION: '118'
+  # 内核源码基线：118=一加官方 OKI 6.6.118 原样；143=Google ACK android15-6.6-2026-10_r4(6.6.143)+厂商overlay
+  KERNEL_BASELINE: ${{ github.event.inputs.kernel_baseline || '143' }}
+  ACK_TAG: android15-6.6-2026-10_r4
+  SUB_VERSION: ${{ github.event.inputs.kernel_baseline || '143' }}
   KERNEL_NAME: 'android15-8-g29d86c5fc9dd-abogki428889875-4k'
-  CCACHE_KEY: ccache-ecsv4-6.6.118
+  CCACHE_KEY: ccache-ecsv4-6.6.${{ github.event.inputs.kernel_baseline || '143' }}
 
 on:
   workflow_dispatch:
     inputs:
+      kernel_baseline:
+        description: '内核源码基线(143=Google ACK android15-6.6-2026-10_r4 / 6.6.143, 含 2026 Q2~Q4 三个季度安全补丁; 118=一加官方 OKI 6.6.118 原样)'
+        required: true
+        type: choice
+        default: '143'
+        options:
+          - '143'
+          - '118'
       ksu_type:
         description: 'KernelSU分支(BakaSU/SukiSU Ultra/KernelSU Next/KSU(原版)/无内置KSU,默认BakaSU)'
         required: true
@@ -144,11 +155,29 @@ jobs:
           sudo chmod +x /usr/bin/ccache &&
           rm -f ./ccache &
           
-          echo "正在克隆源码仓库..."
-          aria2c -s16 -x16 -k1M https://github.com/cctv18/android_kernel_common_oneplus_sm8750/archive/refs/heads/oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118.zip -o common.zip && 
-          unzip -q common.zip && 
-          mv "android_kernel_common_oneplus_sm8750-oneplus-sm8750_b_16.0.0_oneplus_13_6.6.118" common &&
-          rm -rf common.zip &
+          echo "正在准备内核源码（基线: $KERNEL_BASELINE）..."
+          prepare_kernel_src() {
+            if [[ "$KERNEL_BASELINE" == "143" ]]; then
+              # ACK 官方 tag 归档（约 238MB），解出即为完整 6.6.143 树
+              aria2c -s16 -x16 -k1M "https://android.googlesource.com/kernel/common/+archive/refs/tags/$ACK_TAG.tar.gz" -o common.tar.gz
+              mkdir -p common
+              tar -xzf common.tar.gz -C common
+              rm -f common.tar.gz
+              wget -q "https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/oplus_6.6.143_overlay.patch"
+              ( cd common && patch -p1 -F 3 --no-backup-if-mismatch < ../oplus_6.6.143_overlay.patch )
+              grep -q '^CONFIG_HMBIRD_SCHED=y' common/arch/arm64/configs/gki_defconfig
+              test -f common/drivers/rekernel/rekernel.c
+              echo "ACK $ACK_TAG 基线已就绪，厂商 overlay 应用完成"
+            else
+              aria2c -s16 -x16 -k1M https://github.com/cctv18/android_kernel_common_oneplus_sm8750/archive/refs/heads/oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118.zip -o common.zip
+              unzip -q common.zip
+              mv "android_kernel_common_oneplus_sm8750-oneplus-sm8750_b_16.0.0_oneplus_13_6.6.118" common
+              rm -rf common.zip
+              echo "一加官方 OKI 6.6.118 基线已就绪"
+            fi
+          }
+          prepare_kernel_src &
+          SRC_PID=$!
           
           echo "正在克隆llvm-clang18工具链..." &&
           mkdir -p clang18 &&
@@ -161,8 +190,10 @@ jobs:
           unzip -q build-tools.zip &&
           rm -rf build-tools.zip &
           
+          wait $SRC_PID || { echo "错误: 内核源码准备失败（基线 $KERNEL_BASELINE）"; exit 1; }
           wait
           echo "所有源码及llvm-Clang18工具链初始化完成！"
+          echo "内核版本: $(sed -n 's/^SUBLEVEL = //p' common/Makefile)"
           echo "正在去除 ABI 保护 & 去除 dirty 后缀..."
           rm common/android/abi_gki_protected_exports_* || true
           for f in common/scripts/setlocalversion; do
@@ -335,12 +366,12 @@ jobs:
           echo "正在添加lz4 1.10.0 & zstd 1.5.7补丁…"
           cd kernel_workspace
           git clone --depth=1 https://github.com/$GITHUB_REPOSITORY.git -b $GITHUB_REF_NAME $GITHUB_ACTOR
-          cp ./$GITHUB_ACTOR/zram_patch/001-lz4.patch ./common/
-          cp ./$GITHUB_ACTOR/zram_patch/lz4armv8.S ./common/lib
-          cp ./$GITHUB_ACTOR/zram_patch/002-zstd.patch ./common/
           cd ./common
-          git apply -p1 < 001-lz4.patch
-          patch -p1 -F 3 < 002-zstd.patch
+          # 补丁已在 6.6.118 与 6.6.143+overlay 两套基线上预验证，失败即中断而非静默跳过
+          patch -p1 -F 3 --no-backup-if-mismatch < ../$GITHUB_ACTOR/zram_patch/001-lz4-6.6.143.patch
+          patch -p1 -F 3 --no-backup-if-mismatch < ../$GITHUB_ACTOR/zram_patch/002-zstd-6.6.143.patch
+          grep -q 'LZ4_VERSION_MINOR 10' lib/lz4/lz4.h || { echo "lz4 版本校验失败"; exit 1; }
+          grep -q 'ZSTD_VERSION_RELEASE  7' include/linux/zstd_lib.h || { echo "zstd 版本校验失败"; exit 1; }
 
       - name: 应用 lz4kd 补丁
         if: inputs.lz4kd_enable
@@ -427,10 +458,14 @@ jobs:
           sed -i 's/check_defconfig//' ./common/build.config.gki
           #跳过将uapi标准头安装到 usr/include 目录的不必要操作，节省编译时间
           echo "CONFIG_HEADERS_INSTALL=n" >> ./common/arch/arm64/configs/gki_defconfig
-          # 应用 CVE_2026_43499 修复补丁
+          # 应用 CVE_2026_43499 修复补丁（ACK 6.6.143 基线已内置该修复，无需重复应用）
           cd common
-          wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/cve-2026-43499-rtmutex-6.6.patch
-          patch -p1 -F 3 < cve-2026-43499-rtmutex-6.6.patch
+          if [[ "$KERNEL_BASELINE" == "118" ]]; then
+            wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/cve-2026-43499-rtmutex-6.6.patch
+            patch -p1 -F 3 < cve-2026-43499-rtmutex-6.6.patch
+          else
+            echo "基线 $KERNEL_BASELINE 已包含 CVE-2026-43499(rtmutex) 修复，跳过"
+          fi
           
       - name: 启用网络功能增强优化配置
         if: inputs.better_net
