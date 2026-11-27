@@ -176,13 +176,17 @@ echo ">>> 应用 SUSFS&hook 补丁..."
 if [[ "$APPLY_SUSFS" == [yY] ]]; then
   echo ">>> 克隆补丁仓库..."
   git clone --depth=1 https://github.com/cctv18/susfs4oki.git susfs4ksu -b oki-android15-6.6
-  wget https://github.com/cctv18/oppo_oplus_realme_sm8650/raw/refs/heads/main/other_patch/69_hide_stuff.patch -O ./common/69_hide_stuff.patch
-  cp ./susfs4ksu/kernel_patches/50_add_susfs_in_gki-android15-6.6.patch ./common/
+  # 上游 50_add_susfs 的 fs/proc/task_mmu.c hunk#6 针对的是 6.6 早期“无花括号”写法，
+  # 6.6.143 已合并花括号版，该 hunk 会与紧随其后的 hunk#7 重复。改用本仓库维护的适配版
+  # （仅删去这条被上游取代的 hunk 并修正后续行号），已在两套基线上验证零 fuzz 应用。
+  wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/69_hide_stuff.patch -O ./common/69_hide_stuff.patch
+  wget https://github.com/$SELF_REPO/raw/refs/heads/$SELF_BRANCH/other_patch/50_add_susfs_in_gki-android15-6.6.patch -O ./common/50_add_susfs_in_gki-android15-6.6.patch
   cp ./susfs4ksu/kernel_patches/fs/* ./common/fs/
   cp ./susfs4ksu/kernel_patches/include/linux/* ./common/include/linux/
   cd ./common
-  patch -p1 -F 3 < 50_add_susfs_in_gki-android15-6.6.patch || true
-  patch -p1 -F 3 < 69_hide_stuff.patch || true
+  # 补丁已在 6.6.118 与 6.6.143+overlay 两套基线上预验证，失败即中断
+  patch -p1 -F 3 < 50_add_susfs_in_gki-android15-6.6.patch
+  patch -p1 -N -F 3 < 69_hide_stuff.patch
 else
   echo ">>> 未开启susfs，跳过susfs补丁配置..."
 fi

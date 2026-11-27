@@ -342,7 +342,10 @@ jobs:
             echo "正在添加susfs补丁..."
             git clone --depth=1 https://github.com/cctv18/susfs4oki.git susfs4ksu -b oki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}
             wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/69_hide_stuff.patch -O ./common/69_hide_stuff.patch
-            cp ./susfs4ksu/kernel_patches/50_add_susfs_in_gki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch ./common/
+            # 上游 50_add_susfs 的 fs/proc/task_mmu.c hunk#6 针对的是 6.6 早期"无花括号"写法，
+            # 6.6.143 已合并花括号版，该 hunk 会与紧随其后的 hunk#7 重复。改用本仓库维护的适配版
+            # （仅删去这条被上游取代的 hunk 并修正后续行号），已在 6.6.118 与 6.6.143+overlay 上验证零 fuzz 应用。
+            wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/50_add_susfs_in_gki-android15-6.6.patch -O ./common/50_add_susfs_in_gki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch
             cp ./susfs4ksu/kernel_patches/fs/* ./common/fs/
             cp ./susfs4ksu/kernel_patches/include/linux/* ./common/include/linux/
             cd ./common

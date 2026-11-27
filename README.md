@@ -19,15 +19,16 @@
 
 | 值 | 源码 | 说明 |
 |---|---|---|
-| `143`（默认） | Google ACK `android15-6.6-2026-10_r4` = 6.6.143 + 厂商 overlay | 含 2026 Q2~Q4 三个季度安全补丁（5601 个上游提交）。构建时从 `android.googlesource.com` 拉 238MB tag 归档，再打 `other_patch/oplus_6.6.143_overlay.patch` 叠加欧加厂商改动 |
+| `143`（默认） | Google ACK `android15-6.6-2026-10_r4` = 6.6.143 + 厂商 overlay | 含 2026 Q2~Q4 三个季度安全补丁（5601 个上游提交）。构建时从 `android.googlesource.com` 拉 238MB tag 归档，再打 `other_patch/oplus_6.6.143_overlay.patch` 叠加欧加厂商改动（183 个文件） |
 | `118` | 一加官方 OKI `oneplus/sm8750_b_16.0.0_oneplus_13_6.6.118` | 原样官方源码，等同上游原脚本行为 |
 
 两条基线的差异（已实测）：
 
-- 厂商树 = ACK `2026-01_r22` + 62 个改动文件 + 125 个新增文件，其余 82267 个文件逐字节相同；因此 overlay 只有 186 个文件、冲突 5 处（均已解决并固化为补丁）。
+- 厂商树 = ACK `2026-01_r22` + 62 个改动文件 + 125 个新增文件，其余 82267 个文件逐字节相同；因此 overlay 只需叠加 187 个文件、冲突 5 处（均已解决并固化为补丁）。其中 3 个 `fs/f2fs/lz4armv8/*` 因 lz4 补丁把它们搬到 `lib/lz4/lz4armv8/`，已从 overlay 剔除，故最终 183 个。
 - `android/abi_gki_aarch64*` 在 118→143 之间零变动，`KMI_GENERATION=8` 不变。
 - `kernel/module/version.c` 的 `same_magic()` 在有 CRCs 时跳过版本号 token，故 vermagic 只差 `6.6.143` / `6.6.118` 不会阻止 vendor 模块加载。
 - 143 已内置 `CVE-2026-43499`(rtmutex) 与风驰补丁，选 143 时这两个补丁自动跳过。
+- 143 的 `gki_defconfig` 相比 118 变动：新增 `CONFIG_GKI_TASK_STRUCT_VENDOR_SIZE_MAX=1024` / `CONNECTOR=y` / `NINTENDO_FF=y` / `USB_XHCI_PCI_RENESAS=m` / `ANDROID_WRAPFD=y` / `SECURITY_SAFESETID=y`；不再默认开启 `CONFIG_TLS=m` / `CONFIG_SECURITYFS=y`，并移除了 `CONFIG_MEMFD_ASHMEM_SHIM`（上游用 `CONFIG_ANDROID_WRAPFD` 取代）。这三个符号的 Kconfig 定义仍在树内（WMEMFD 除外已删），如果某些 vendor 模块依赖，可在 overlay 里补回。
 
 ## 本项目的主要内容(及计划)
 - 提供 OKI（官方源码）/ GKI（谷歌通用内核源码）双编译模式，OKI保留官方驱动/调度，GKI兼容性更强（无需相同内核小版本即可刷入）；
@@ -57,6 +58,7 @@
 - [x] 基带保护升级到上游 [vc-teahouse/Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) main（替代原有的 2026-03 版 fork）
 - [x] 补丁失败不再静默：内核源码补丁（SUSFS/Maphides/lz4/zstd/config）失败即中断，可选补丁失败打印告警
 - [x] **内核源码基线可选升级到 Google ACK `android15-6.6-2026-10_r4`（6.6.143）**：以 ACK 官方 tag 归档为基线，叠加厂商 6.6.118 全部改动（`other_patch/oplus_6.6.143_overlay.patch`，186 个文件），补齐 2026 Q2~Q4 三个季度共 5601 个上游提交；KMI/ABI 与 `KMI_GENERATION=8` 不变，vermagic 由 CRCs 校验放行，vendor 模块可继续加载
+- [x] **SUSFS 补丁 143 适配**：上游 `susfs4oki` 的 `50_add_susfs_in_gki-android15-6.6.patch` 里 `fs/proc/task_mmu.c` 的 hunk#6 针对 6.6 早期"无花括号"写法，6.6.143 已合并花括号版，该 hunk 会与紧随的 hunk#7 重复并 reject。仓库内维护 `other_patch/50_add_susfs_in_gki-android15-6.6.patch`（删去被上游取代的 hunk 并修正后续行号），两套基线均零 fuzz 应用
 - [x] **lz4/zstd 补丁重建**：原 `001-lz4.patch`/`002-zstd.patch` 在 6.6.118 与 6.6.143 上均无法应用（曾被 `|| true` 静默跳过），现改为 `001-lz4-6.6.143.patch`/`002-zstd-6.6.143.patch`，两套基线实测可打，并在构建中校验版本宏
 ## 待实现：
 - [ ] 欧加真 SM8750 通用GKI内核（移植一加f2fs源码，实现免清data刷入）
