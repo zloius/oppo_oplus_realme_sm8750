@@ -31,7 +31,7 @@ overlay 实际覆盖 183 个文件。其中 3 个 `fs/f2fs/lz4armv8/*` 因 lz4 �
 
 ```
 Linux version 6.6.143-android15-8-g29d86c5fc9dd-abogki428889875-4k
-KernelSU: BakaSU main, 35286
+KernelSU: BakaSU main, 35289
 SUSFS: v2.4.0
 ```
 
