@@ -1,61 +1,61 @@
 # 更新日志
 
-## 6.6.143 基线
+## 6.6.143
 
-换到 Google ACK `android15-6.6-2026-10_r4`，也就是 6.6.143。官方 OKI 那套停在 `2026-01_r22`，后面 Q2、Q3、Q4 三个季度都没跟。
+基线换到 Google ACK `android15-6.6-2026-10_r4`。一加官方 OKI 对应 ACK `2026-01_r22`，此后 2026 年 Q2、Q3、Q4 三个季度的补丁没有合入。
 
-厂商树跟 `2026-01_r22` 逐文件比过：82267 个文件一模一样，62 个改过，125 个新增。所以在 143 上把厂商那 187 个文件盖回去，比在厂商树上一个个挑上游提交省事。盖的时候 5 处冲突，都解了。
+厂商树与 `2026-01_r22` 逐文件比对：82267 个文件相同，62 个被修改，125 个是新增。以 143 为基线把这 187 个文件覆盖回去，合并时出现 5 处冲突，均已处理。
 
-KMI 世代还是 8，`android/abi_gki_aarch64*` 一个符号没动。vermagic 只差版本号那一段，而 `same_magic()` 在带 CRC 的时候会跳过第一段再比，vendor 模块照样加载。
+KMI 世代仍为 8，`android/abi_gki_aarch64` 系列符号表在 118 与 143 之间没有差异。vermagic 只差版本号一段，`same_magic()` 在带 CRC 时跳过第一段再比较，vendor 模块可以继续加载。
 
 ### 修复
 
-BBR 设成默认一直没生效。`net/ipv4/Kconfig` 这块是个 choice，`CONFIG_DEFAULT_TCP_CONG` 只是它的回显字段，往 defconfig 里写那个名字，`olddefconfig` 会按 choice 重算回 cubic。改成选 `CONFIG_DEFAULT_BBR` 才管用。
+BBR 设为默认算法此前没有生效。`net/ipv4/Kconfig` 中的默认算法是一个 choice，`CONFIG_DEFAULT_TCP_CONG` 只保存该 choice 的结果，往 defconfig 里写这个变量会被 `olddefconfig` 重新算回 cubic。改为选择 `CONFIG_DEFAULT_BBR` 或 `CONFIG_DEFAULT_CUBIC`。
 
-lz4 1.10.0 和 zstd 1.5.7 的补丁其实从来没打上过。`001-lz4.patch`、`002-zstd.patch` 是照着更早的内核写的，6.6.118 上就 apply 不了，脚本里挂着 `|| true` 所以一直没人发现，发出去的包 zram 用的还是厂商自带的 zstd 1.5.2。按 6.6.143 重做了一份，两套基线都能打，构建时用 grep 卡版本宏。
+lz4 1.10.0 与 zstd 1.5.7 的补丁没有真正应用过。`001-lz4.patch` 与 `002-zstd.patch` 按更早的内核上下文生成，在 6.6.118 上就无法应用，脚本用 `|| true` 忽略了失败，此前发布的包里 zram 使用的是内核自带的 zstd 1.5.2。现按 6.6.143 重新生成 `001-lz4-6.6.143.patch` 与 `002-zstd-6.6.143.patch`，两套基线都能应用，构建时用 grep 检查版本宏。
 
-lz4 和 lz4kd 能同时勾。两个都往 zram 的 crypto 层动，一起开会出一个自相矛盾的镜像。现在都开就在构建前退出，本地脚本一样。
+`lz4_enable` 与 `lz4kd_enable` 可以同时启用。二者都修改 zram 的压缩层，同时生效会产出不一致的镜像，现在两者同时开启会在构建前退出。
 
-`kernel_suffix` 填了会被替成空串，sed 里引用的变量名根本不存在。改成读 `KERNEL_SUFFIX_SAFE`。
+`kernel_suffix` 非空时后缀被替换为空串，sed 中引用的变量名不存在。改为读取 `KERNEL_SUFFIX_SAFE`。
 
-补丁失败以前一律放过去，现在分开了：SUSFS 主补丁、Maphides、lz4、zstd、config 这五个挂了就停，其余可选的挂了打个警告继续。
+补丁失败先前一律忽略。现在分两类处理，SUSFS 主补丁、Maphides、lz4、zstd、config 五处失败即中止构建，其余可选补丁失败时输出警告并继续。
 
-### 去掉
+### 移除
 
-NoMount 的内核态补丁和开关删了。上游 README 自己写着 GKI 用预编译 LKM 就行，编进内核白占常驻内存，内核一更新还得重编。
+NoMount 的内核态补丁与开关。上游 README 说明 GKI 设备使用预编译 LKM 即可，编入内核会占用常驻内存，内核更新后需要重新编译。
 
 ### 新增
 
-SUSFS 主补丁做了 143 适配。上游那份 `fs/proc/task_mmu.c` 的 hunk 6 对着的是没花括号的老写法，143 早就是花括号版，再打就 reject，而补丁自己的 hunk 7 本来就是给花括号版的。删掉 hunk 6，后面的行号往前挪，两套基线都能干净打上。
+SUSFS 主补丁增加了 6.6.143 适配。上游版本中 `fs/proc/task_mmu.c` 的 hunk 6 针对无花括号的写法，6.6.143 已经是花括号版本，该 hunk 会 reject，而补丁自身的 hunk 7 就是给花括号版本写的。删去 hunk 6 并修正后续 hunk 的行号后，两套基线都能应用。
 
-内核标识能改成原厂的样子了：`stock_uname_release`、`stock_uname_version`、`stock_uname_compile`，分别对应 `UTS_RELEASE`、`UTS_VERSION`、`KBUILD_BUILD_USER/HOST`。这三个都是编译期常量，所以 `uname -r`、`uname -v`、`/proc/version`、`/proc/sys/kernel/osrelease` 读出来天然一致，不会像运行期 hook 那样两处对不上。
+新增 `stock_uname_release`、`stock_uname_version`、`stock_uname_compile` 三个参数，分别对应 `UTS_RELEASE`、`UTS_VERSION`、`KBUILD_BUILD_USER` 与 `KBUILD_BUILD_HOST`。这三项是编译期常量，`uname -r`、`uname -v`、`/proc/version`、`/proc/sys/kernel/osrelease` 读到的值一致，不依赖运行期 hook。
 
-镜像里另外几处能看出编译来源的也一并处理了：`/proc/config.gz` 头上的版本行、`CONFIG_KSU_FULL_NAME_FORMAT` 里的作者后缀、`/proc/version` 的构建机名、AnyKernel3 的 `kernel.string`。
+镜像中另外几处可以看出编译来源，一并处理：`/proc/config.gz` 头部的版本行、`CONFIG_KSU_FULL_NAME_FORMAT` 中的作者后缀、`/proc/version` 中的构建机名、AnyKernel3 的 `kernel.string`。
 
-包名和 Release 标题也跟着伪装串走，不然包外面写着 6.6.143，里面 uname 是 118。
+Release 标题与包名使用伪装后的版本串。
 
-基带保护换成上游 `vc-teahouse/Baseband-guard` 的 setup 脚本，原来那个 fork 停在 2026-03。
+基带保护改用上游 `vc-teahouse/Baseband-guard` 的 setup 脚本，原先使用的 fork 停在 2026 年 3 月。
 
-unicode 路径修复默认打开。
+unicode 路径修复默认开启。
 
-BORE 做成可选项。跟风驰不冲突，`kernel/sched/hmbird.h` 的 `next_active_class()` 在风驰开着的时候跳过 `fair_sched_class`，关着的时候跳过 `hmbird_sched_class`，跑起来只有一个在选核。
+BORE 调度器作为可选项。与风驰不冲突，`kernel/sched/hmbird.h` 的 `next_active_class()` 在风驰启用时跳过 `fair_sched_class`，风驰关闭时跳过 `hmbird_sched_class`，同一时刻只有一个调度类参与选核。
 
-Re-Kernel 加上了，配 NoActive 或 Freezer 用。
+Re-Kernel 支持，配合 NoActive 或 Freezer 使用。
 
-网络增强那个开关开的是 ipset（16 种后端全带）、`NETFILTER_XT_SET`、`XT_MATCH_ADDRTYPE`、`BPF_STREAM_PARSER`、IPv6 NAT 和 masquerade。
+网络增强开关打开 ipset（16 种后端）、`NETFILTER_XT_SET`、`XT_MATCH_ADDRTYPE`、`BPF_STREAM_PARSER`、IPv6 NAT 与 masquerade。
 
-### 已知的
+### 已知
 
-Re-Kernel 的 netfilter 钩子其实没编进去。头文件定义的是 `REKERNEL_NETFILTER`，`rekernel.c` 里判断的是 `NETWORK_FILTER`，宏名对不上，`register_netfilter()` 那段落在未定义分支里。别的功能不受影响，也不会每包多一次开销。
+Re-Kernel 的 netfilter 钩子没有编入。头文件定义 `REKERNEL_NETFILTER`，`rekernel.c` 判断的是 `NETWORK_FILTER`，宏名不一致，`register_netfilter()` 位于未定义分支内。其他功能不受影响。
 
-143 的 `gki_defconfig` 把 `CONFIG_MEMFD_ASHMEM_SHIM` 和 `CONFIG_TLS=m` 拿掉了。前者换成 `CONFIG_ANDROID_WRAPFD`，依赖老 shim 的闭源模块可能起不来；后者没了，走内核 TLS 卸载的应用会退回用户态算。
+6.6.143 的 `gki_defconfig` 移除了 `CONFIG_MEMFD_ASHMEM_SHIM` 与 `CONFIG_TLS`。前者由 `CONFIG_ANDROID_WRAPFD` 取代，依赖旧 shim 的闭源模块可能无法加载；后者缺失时，使用内核 TLS 卸载的应用退回用户态加解密。
 
-zstd 1.6.0 和 lz4 1.11.1 只有用户态，内核这边没人移植过，1.5.7 / 1.10.0 已经是能拿到的最高。
+zstd 1.6.0 与 lz4 1.11.1 只有用户态实现，内核侧没有对应移植，当前使用 1.5.7 与 1.10.0。
 
-BBRv3 要 `.skb_marked_lost` 和 `.tso_segs` 两个 6.6 里没有的 TCP 回调，得动 TCP 栈核心，没做。
+BBRv3 依赖 `.skb_marked_lost` 与 `.tso_segs` 两个 6.6 中不存在的 TCP 回调，需要修改 TCP 栈核心，未做。
 
-## 6.6.118 基线
+## 6.6.118
 
-- 加了 BORE、unicode 修复、NoMount（后来删了）、基带保护换上游
-- 本地脚本里的分支名原先写的是 `sm8750_v_16.0.0_oneplus_13_6.6.118`，远端根本没这个分支，实际是 `sm8750_b_*`
-- 加了 `.gitattributes`，补丁和 shell 脚本统一 LF，不然在 CI 上会因为 CRLF 打不上
+- BORE 调度器、unicode 修复、NoMount（后续移除）、基带保护改用上游
+- 本地脚本中的分支名由 `sm8750_v_16.0.0_oneplus_13_6.6.118` 改为远端实际存在的 `sm8750_b_*`
+- 新增 `.gitattributes`，补丁与 shell 脚本统一使用 LF

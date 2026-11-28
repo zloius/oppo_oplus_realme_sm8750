@@ -966,13 +966,11 @@ jobs:
           fi
 
           cat << 'EOF' > release_notes.md
-          ${{ env.FULL_VERSION }}，KSU 分支 ${{ env.KSU_TYPENAME }}（${{ needs.build.outputs.ksuver }}），源码基线 ${{ env.KERNEL_BASELINE }}，编译于 ${{ env.TIME_FORM }}。
+          ${{ env.FULL_VERSION }}
+          KSU ${{ env.KSU_TYPENAME }} ${{ needs.build.outputs.ksuver }}，基线 ${{ env.KERNEL_BASELINE }}，${{ env.TIME_FORM }} 构建
+          开关 susfs=${{ github.event.inputs.susfs_enable }} kpm=${{ github.event.inputs.kpm_enable }} lz4=${{ github.event.inputs.lz4_enable }} lz4kd=${{ github.event.inputs.lz4kd_enable }} bbr=${{ github.event.inputs.bbr_enable }} better_net=${{ github.event.inputs.better_net }} droidspaces=${{ github.event.inputs.droidspaces_enable }} adios=${{ github.event.inputs.adios_enable }} bore=${{ github.event.inputs.bore_enable }} unicode_fix=${{ github.event.inputs.unicode_fix }} rekernel=${{ github.event.inputs.rekernel_enable }} baseband_guard=${{ github.event.inputs.baseband_guard }}
 
-          只往 boot 分区写 Image，dtbo 和 vendor_boot 都不动，机型校验是关的，刷之前先看清自己的 SoC。
-
-          本次开关：susfs=${{ github.event.inputs.susfs_enable }} kpm=${{ github.event.inputs.kpm_enable }} lz4=${{ github.event.inputs.lz4_enable }} lz4kd=${{ github.event.inputs.lz4kd_enable }} bbr=${{ github.event.inputs.bbr_enable }} better_net=${{ github.event.inputs.better_net }} droidspaces=${{ github.event.inputs.droidspaces_enable }} adios=${{ github.event.inputs.adios_enable }} bore=${{ github.event.inputs.bore_enable }} unicode_fix=${{ github.event.inputs.unicode_fix }} rekernel=${{ github.event.inputs.rekernel_enable }} baseband_guard=${{ github.event.inputs.baseband_guard }}
-
-          ### 这次改了什么
+          只写 boot 分区的 Image，不动机型校验，刷错机型开不了机。
 
           EOF
           cat changelog_latest.md >> release_notes.md
