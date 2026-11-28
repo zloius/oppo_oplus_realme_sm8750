@@ -955,8 +955,10 @@ jobs:
           CHANGELOG_URL="https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/CHANGELOG.md"
           wget -q "$CHANGELOG_URL" -O CHANGELOG.md || true
           if [ -s CHANGELOG.md ]; then
-            # 从第一个 '## ' 标题开始，到下一个 '## ' 之前结束
-            awk 'BEGIN{n=0} /^## /{n++; if(n==2) exit} n>=1' CHANGELOG.md > changelog_latest.md
+            # 取第一段（第一个 '## ' 到第二个 '## ' 之间），丢掉这段自己的标题行与前导空行
+            awk 'BEGIN{n=0} /^## /{n++; if(n==2) exit} n>=1' CHANGELOG.md \
+              | tail -n +2 \
+              | awk 'NF{started=1} started' > changelog_latest.md
             echo "已从 CHANGELOG.md 提取更新内容：$(wc -l < changelog_latest.md) 行"
           else
             echo "未取到 CHANGELOG.md，更新内容一节留空"
@@ -964,15 +966,13 @@ jobs:
           fi
 
           cat << 'EOF' > release_notes.md
-          ### 构建信息
+          ${{ env.FULL_VERSION }}，KSU 分支 ${{ env.KSU_TYPENAME }}（${{ needs.build.outputs.ksuver }}），源码基线 ${{ env.KERNEL_BASELINE }}，编译于 ${{ env.TIME_FORM }}。
 
-          - 内核版本：${{ env.FULL_VERSION }}
-          - 源码基线：${{ env.KERNEL_BASELINE }}（143 = Google ACK ${{ env.ACK_TAG }}，118 = 一加官方 OKI）
-          - 编译时间：${{ env.TIME_FORM }}
-          - KSU 分支：${{ env.KSU_TYPENAME }}（${{ needs.build.outputs.ksuver }}）
-          - 适用机型：欧加真骁龙 8 Elite 通用（只替换 boot 分区内的 Image，沿用设备自带 dtbo）
+          只往 boot 分区写 Image，dtbo 和 vendor_boot 都不动，机型校验是关的，刷之前先看清自己的 SoC。
 
-          构建参数：susfs=${{ github.event.inputs.susfs_enable }}，kpm=${{ github.event.inputs.kpm_enable }}，lz4=${{ github.event.inputs.lz4_enable }}，lz4kd=${{ github.event.inputs.lz4kd_enable }}，bbr=${{ github.event.inputs.bbr_enable }}，better_net=${{ github.event.inputs.better_net }}，droidspaces=${{ github.event.inputs.droidspaces_enable }}，adios=${{ github.event.inputs.adios_enable }}，bore=${{ github.event.inputs.bore_enable }}，unicode_fix=${{ github.event.inputs.unicode_fix }}，rekernel=${{ github.event.inputs.rekernel_enable }}，baseband_guard=${{ github.event.inputs.baseband_guard }}
+          本次开关：susfs=${{ github.event.inputs.susfs_enable }} kpm=${{ github.event.inputs.kpm_enable }} lz4=${{ github.event.inputs.lz4_enable }} lz4kd=${{ github.event.inputs.lz4kd_enable }} bbr=${{ github.event.inputs.bbr_enable }} better_net=${{ github.event.inputs.better_net }} droidspaces=${{ github.event.inputs.droidspaces_enable }} adios=${{ github.event.inputs.adios_enable }} bore=${{ github.event.inputs.bore_enable }} unicode_fix=${{ github.event.inputs.unicode_fix }} rekernel=${{ github.event.inputs.rekernel_enable }} baseband_guard=${{ github.event.inputs.baseband_guard }}
+
+          ### 这次改了什么
 
           EOF
           cat changelog_latest.md >> release_notes.md
