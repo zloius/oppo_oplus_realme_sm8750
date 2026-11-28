@@ -404,10 +404,13 @@ if [[ "$APPLY_BBR" == "y" || "$APPLY_BBR" == "Y" || "$APPLY_BBR" == "d" || "$APP
   echo "CONFIG_TCP_CONG_WESTWOOD=y" >> "$DEFCONFIG_FILE"
   echo "CONFIG_TCP_CONG_HTCP=y" >> "$DEFCONFIG_FILE"
   echo "CONFIG_TCP_CONG_BRUTAL=y" >> "$DEFCONFIG_FILE"
+  # 默认算法在 net/ipv4/Kconfig 里是 choice, DEFAULT_TCP_CONG 只是只读的回显项。
+  # 直接写 CONFIG_DEFAULT_TCP_CONG=bbr 会被 olddefconfig 按 choice 重算回 cubic，
+  # 必须选中对应的 DEFAULT_* 选项才会生效。
   if [[ "$APPLY_BBR" == "d" || "$APPLY_BBR" == "D" ]]; then
-    echo "CONFIG_DEFAULT_TCP_CONG=bbr" >> "$DEFCONFIG_FILE"
+    echo "CONFIG_DEFAULT_BBR=y" >> "$DEFCONFIG_FILE"
   else
-    echo "CONFIG_DEFAULT_TCP_CONG=cubic" >> "$DEFCONFIG_FILE"
+    echo "CONFIG_DEFAULT_CUBIC=y" >> "$DEFCONFIG_FILE"
   fi
 fi
 
