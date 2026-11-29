@@ -955,8 +955,10 @@ jobs:
           CHANGELOG_URL="https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/CHANGELOG.md"
           wget -q "$CHANGELOG_URL" -O CHANGELOG.md || true
           if [ -s CHANGELOG.md ]; then
-            # 从第一个 '## ' 标题开始，到下一个 '## ' 之前结束
-            awk 'BEGIN{n=0} /^## /{n++; if(n==2) exit} n>=1' CHANGELOG.md > changelog_latest.md
+            # 取第一段（第一个 '## ' 到第二个 '## ' 之间），丢掉这段自己的标题行与前导空行
+            awk 'BEGIN{n=0} /^## /{n++; if(n==2) exit} n>=1' CHANGELOG.md \
+              | tail -n +2 \
+              | awk 'NF{started=1} started' > changelog_latest.md
             echo "已从 CHANGELOG.md 提取更新内容：$(wc -l < changelog_latest.md) 行"
           else
             echo "未取到 CHANGELOG.md，更新内容一节留空"
@@ -964,37 +966,17 @@ jobs:
           fi
 
           cat << 'EOF' > release_notes.md
-          ### 构建信息
-
-          - 内核版本：${{ env.FULL_VERSION }}
-          - 源码基线：${{ env.KERNEL_BASELINE }}（143 = Google ACK ${{ env.ACK_TAG }}，118 = 一加官方 OKI）
-          - 编译时间：${{ env.TIME_FORM }}
-          - KSU 分支：${{ env.KSU_TYPENAME }}（${{ needs.build.outputs.ksuver }}）
-          - 适用机型：欧加真骁龙 8 Elite 通用（只替换 boot 分区内的 Image，沿用设备自带 dtbo）
-
-          构建参数：susfs=${{ github.event.inputs.susfs_enable }}，kpm=${{ github.event.inputs.kpm_enable }}，lz4=${{ github.event.inputs.lz4_enable }}，lz4kd=${{ github.event.inputs.lz4kd_enable }}，bbr=${{ github.event.inputs.bbr_enable }}，better_net=${{ github.event.inputs.better_net }}，droidspaces=${{ github.event.inputs.droidspaces_enable }}，adios=${{ github.event.inputs.adios_enable }}，bore=${{ github.event.inputs.bore_enable }}，unicode_fix=${{ github.event.inputs.unicode_fix }}，rekernel=${{ github.event.inputs.rekernel_enable }}，baseband_guard=${{ github.event.inputs.baseband_guard }}
+          ${{ env.KSU_TYPENAME }} ${{ needs.build.outputs.ksuver }}，基线 ${{ env.KERNEL_BASELINE }}
 
           EOF
-          cat changelog_latest.md >> release_notes.md
+          if [ -s changelog_latest.md ]; then
+            cat changelog_latest.md >> release_notes.md
+          else
+            echo "构建参数与上一次相同，仅同步上游。" >> release_notes.md
+          fi
           cat << 'EOF' >> release_notes.md
 
-          ### 管理器下载
-
-          - BakaSU：https://github.com/cctv18/BakaSU_CI/releases
-          - SukiSU Ultra：https://github.com/SukiSU-Ultra/SukiSU-Ultra/releases
-          - KernelSU Next：https://github.com/KernelSU-Next/KernelSU-Next/releases
-          - KernelSU：https://github.com/tiann/KernelSU/releases
-
-          ### 安装方法
-
-          1. 已有第三方 Recovery（如 TWRP）的，下载对应机型的 AnyKernel 刷机包，进 Recovery 刷入后重启。
-          2. 已有 root 权限的，可用 [HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher/releases) 刷入后重启。
-          3. 当前是 SukiSU Ultra / BakaSU 内核且管理器已是最新版的，可直接在管理器内刷入后重启。
-          4. 从 lz4kd 版换到非 lz4kd 版之前，先关闭 zram 模块，避免压缩算法不匹配。
-          5. KernelSU 上游引入元模块机制后，除 KernelSU Next 外的各分支都需要配合元模块才能挂载模块，例如 [meta overlayfs](https://github.com/KernelSU-Modules-Repo/meta-overlayfs)、[mountify](https://github.com/backslashxx/mountify)、[meta magicmount](https://github.com/7a72/meta-magic_mount/)、[hybrid mount](https://github.com/YuzakiKokuban/meta-hybrid_mount)。首次使用 KSU 或刚从旧管理器升级的，先装一个元模块。
-          6. KernelPatch Next（KPN）是独立于 KSU 的 KPM 实现，可运行在任意 KSU / Magisk 环境中（不适用于 APatch），不能与内置 kpm 的内核同时使用。
-
-          刷写内核有风险，刷入前请用 [KernelFlasher](https://github.com/capntrips/KernelFlasher) 等工具备份 boot 等关键启动分区。
+          刷入方法与注意事项见 [README](https://github.com/${{ github.repository }}#刷入说明)。
           EOF
 
           gh release create "${{ env.TAG_HEAD }}-${{ env.TIME }}" \
