@@ -67,6 +67,7 @@ Actions 页面选 `fastbuild_6.6.118`，`Run workflow`。默认值即推荐配�
 | `stock_uname_release` | string | `uname -r` 的完整值，如 `6.6.118-android15-8-g9bc34d5b0c79-abogki53745965-4k` | 空 | 留空则用真实版本号 |
 | `stock_uname_version` | string | `uname -v` 的完整值，如 `#1 Wed Jul 22 09:32:35 UTC 2026` | 空 | 留空则用本次构建时间 |
 | `stock_uname_compile` | string | `user@host`，如 `build-user@build-host` | `build-user@build-host` | `/proc/version` 括号里的编译者 |
+
 编译完成后自动建 Release 并上传 zip，artifacts 里另存一份。
 
 本地编译：
